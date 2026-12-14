@@ -1,0 +1,409 @@
+# Azure AI Document Intelligence – Complete Learning Guide
+
+## 1. Introduction
+
+Azure AI Document Intelligence is a cloud-based service from Microsoft Azure that extracts text, structure, and information from documents.
+
+It uses Optical Character Recognition (OCR) and machine-learning-based document analysis to process structured, semi-structured, and unstructured documents.
+
+The service helps applications convert documents such as PDFs, scanned images, invoices, receipts, forms, and business documents into machine-readable data.
+
+### Why is it needed?
+
+Many organizations store important information in documents rather than databases.
+
+Examples include:
+- PDF reports
+- Scanned contracts
+- Invoices and receipts
+- Application forms
+- Business cards
+- Identity documents
+- Financial statements
+
+Traditional text extraction libraries can extract basic text, but they may struggle with tables, document structure, handwritten text, and relationships between fields.
+
+Document Intelligence addresses these challenges by extracting both content and document structure.
+
+## 2. Key Concepts
+
+### 2.1 Optical Character Recognition (OCR)
+
+OCR is the process of converting text contained in images or scanned documents into machine-readable text.
+
+For example, consider a scanned invoice containing:
+
+Invoice Number: INV-1024  
+Customer: ABC Technologies  
+Total Amount: ₹25,000
+
+OCR identifies the text and makes it available to applications.
+
+OCR is useful when a document does not contain an accessible text layer, such as a scanned PDF.
+
+### 2.2 Document Layout Analysis
+
+Document layout analysis identifies how information is organized within a document.
+
+It can identify:
+- Paragraphs
+- Headings
+- Tables
+- Rows and columns
+- Selection marks
+- Page boundaries
+- Text positions and bounding regions
+
+For example, a financial report may contain a heading, a paragraph, and a table. Layout analysis helps preserve the relationships between these elements rather than extracting all text as one continuous string.
+
+### 2.3 Structured Data Extraction
+
+Structured data extraction identifies specific information and returns it in a machine-readable format.
+
+For example, an invoice extraction workflow might return:
+
+```json
+{
+  "invoiceNumber": "INV-1024",
+  "customerName": "ABC Technologies",
+  "totalAmount": 25000,
+  "currency": "INR"
+}
+```
+
+This information can be used by accounting systems, workflow applications, and analytics platforms.
+
+## 3. Document Intelligence Models
+
+Azure AI Document Intelligence provides different models for different document-processing requirements.
+
+### 3.1 Read Model
+
+Model ID: `prebuilt-read`
+
+Purpose:
+- Extract printed text.
+- Extract handwritten text where supported.
+- Identify words, lines, and text locations.
+- Support OCR workflows.
+
+Example use cases:
+- Extracting text from scanned PDFs.
+- Digitizing handwritten notes.
+- Reading text from images.
+- Making scanned documents searchable.
+
+Use this model when the primary requirement is text extraction.
+
+### 3.2 Layout Model
+
+Model ID: `prebuilt-layout`
+
+Purpose:
+- Extract text and document structure.
+- Identify paragraphs and headings.
+- Extract tables and selection marks.
+- Identify document layout and relationships.
+
+Example use cases:
+- Extracting tables from financial reports.
+- Processing technical documents.
+- Preparing structured content for RAG applications.
+- Preserving document sections during extraction.
+
+Use this model when document structure is important in addition to text extraction.
+
+### 3.3 Prebuilt Models
+
+Prebuilt models are ready-to-use models designed for common document types.
+
+Examples include:
+
+| Model | Purpose |
+|---|---|
+| Invoice | Extract invoice details |
+| Receipt | Extract receipt information |
+| ID document | Extract supported identity document fields |
+| Business card | Extract contact information |
+
+These models are trained for common document structures and do not require you to train a model from scratch.
+
+### 3.4 Custom Models
+
+Custom models are used when documents contain business-specific fields or structures that are not adequately handled by standard prebuilt models.
+
+For example, an organization might have a proprietary purchase order containing:
+- Purchase order number
+- Department code
+- Supplier ID
+- Approval status
+- Delivery date
+
+A custom extraction model can be trained to recognize the required fields.
+
+Custom models are useful when the document format and extraction requirements are specific to an organization.
+
+### 3.5 Composed Models
+
+A composed model combines multiple custom models behind a single model identifier.
+
+For example, an organization may receive three types of forms:
+- Purchase orders
+- Delivery receipts
+- Expense forms
+
+Instead of selecting a different custom model manually, a composed model can route documents to the appropriate model based on the document structure.
+
+## 4. How Document Intelligence Works
+
+A typical document-processing workflow follows these steps:
+
+1. An application submits a supported document.
+2. Document Intelligence analyzes the document using the selected model.
+3. OCR identifies text and characters.
+4. Document analysis identifies document structure and relevant fields.
+5. The service returns structured analysis results.
+6. The application processes the extracted information.
+
+The result can include:
+- Extracted text
+- Tables
+- Paragraphs
+- Page information
+- Bounding regions
+- Selection marks
+- Extracted fields
+- Confidence information, where available
+
+The application can then store, validate, search, or process the extracted information.
+
+## 5. Supported Document Formats
+
+Depending on the selected model and API version, Document Intelligence supports formats including:
+
+- PDF
+- JPEG and JPG
+- PNG
+- BMP
+- TIFF
+- HEIF
+- DOCX
+- XLSX
+- PPTX
+- HTML
+
+Not every model supports every format. Always verify the input requirements for the model being used.
+
+## 6. Document Intelligence Architecture
+
+A typical architecture looks like this:
+
+```text
+User uploads document
+        |
+        v
+Application / Backend API
+        |
+        v
+Azure AI Document Intelligence
+        |
+        v
+Document analysis
+        |
+        +---- OCR text
+        |
+        +---- Tables
+        |
+        +---- Paragraphs
+        |
+        +---- Structured fields
+        |
+        v
+Application processing
+        |
+        +---- Store extracted data
+        |
+        +---- Perform validation
+        |
+        +---- Generate document summaries
+        |
+        +---- Prepare content for RAG
+```
+
+Document Intelligence focuses on extracting information. The consuming application decides what to do with the extracted information.
+
+## 7. Document Intelligence in RAG Applications
+
+Document Intelligence can be used as a preprocessing component in a Retrieval-Augmented Generation (RAG) application.
+
+A RAG system needs relevant document content to be extracted before it can chunk, embed, and index it.
+
+For example, consider a scanned PDF containing a technical policy with multiple tables.
+
+A basic text extraction library may not preserve the table relationships correctly.
+
+Document Intelligence can extract the text and layout, allowing the application to prepare more meaningful chunks.
+
+A typical RAG preprocessing pipeline is:
+
+```text
+PDF / Scanned Document
+        |
+        v
+Document Intelligence
+        |
+        v
+Extracted Text and Layout
+        |
+        v
+Text Normalization
+        |
+        v
+Document Chunking
+        |
+        v
+Embedding Generation
+        |
+        v
+Azure AI Search Index
+        |
+        v
+Vector / Hybrid Retrieval
+        |
+        v
+LLM Response Generation
+```
+
+Document Intelligence does not replace an embedding model or a search engine. It prepares document content for downstream processing.
+
+## 8. Example: Invoice Processing
+
+Consider an organization receiving invoices from different suppliers.
+
+Each invoice contains:
+- Supplier name
+- Invoice number
+- Invoice date
+- Customer information
+- Line items
+- Tax amount
+- Total amount
+
+Without document intelligence, developers may need to write separate parsing logic for different invoice formats.
+
+With a prebuilt invoice model:
+
+1. Submit the invoice.
+2. Select the invoice model.
+3. Analyze the document.
+4. Extract recognized invoice fields.
+5. Validate the returned values.
+6. Send the structured result to the accounting system.
+
+This reduces the need to manually parse every invoice layout.
+
+## 9. Document Intelligence vs Traditional OCR
+
+| Capability | Traditional OCR | Document Intelligence |
+|---|---|---|
+| Text extraction | Yes | Yes |
+| Handwriting recognition | Depends on OCR engine | Supported where model and language allow |
+| Table extraction | Often requires additional logic | Supported by layout analysis |
+| Document structure | Limited | Supported |
+| Prebuilt business models | Usually separate | Available |
+| Custom extraction | Requires additional implementation | Custom models available |
+| Cloud API | Depends on implementation | Yes |
+
+Traditional OCR primarily focuses on recognizing text. Document Intelligence provides additional document-understanding capabilities.
+
+## 10. Document Intelligence vs Azure AI Language
+
+These services solve different problems.
+
+| Azure AI Document Intelligence | Azure AI Language |
+|---|---|
+| Understands document structure | Understands natural language content |
+| Extracts text and tables | Extracts entities and key phrases |
+| Processes scanned documents | Processes text |
+| Extracts structured document fields | Performs language analysis |
+| Useful for document ingestion | Useful for semantic text enrichment |
+
+For example:
+
+- Document Intelligence can extract a table from an invoice.
+- Azure AI Language can identify organizations, people, locations, and important phrases in the extracted text.
+
+They can complement each other.
+
+## 11. Document Intelligence vs Azure AI Content Safety
+
+These services have different responsibilities.
+
+| Document Intelligence | Content Safety |
+|---|---|
+| Extracts document information | Detects harmful content |
+| Performs OCR and layout analysis | Moderates text and images |
+| Identifies structured fields | Identifies harmful content categories |
+| Supports document processing | Supports safety policies |
+
+Document Intelligence helps applications understand what a document contains. Content Safety helps applications assess whether content violates defined safety policies.
+
+## 12. Important Limitations and Considerations
+
+1. Extraction accuracy depends on document quality, image resolution, language, and layout.
+2. Complex tables may require additional application-side processing.
+3. Not every model supports every document format.
+4. Custom models require training data and validation.
+5. Extracted fields should be validated before being used in financial or business-critical workflows.
+6. Confidence values should be considered when deciding whether human review is necessary.
+7. Large documents may be subject to page-count and file-size limits.
+8. The service does not automatically guarantee that extracted information is correct.
+
+### Free Tier Considerations
+
+The Document Intelligence Free tier (F0) has usage and input limitations.
+
+The documented limits include:
+- Maximum document size of 4 MB.
+- For PDF and TIFF inputs, only the first two pages are processed.
+
+These restrictions are important when planning experiments with larger documents. Verify the current pricing and quota details for the selected region before using the service.
+
+## 13. Important Terminology
+
+| Term | Meaning |
+|---|---|
+| OCR | Optical Character Recognition |
+| Layout analysis | Identifying document structure |
+| Prebuilt model | Ready-to-use model for common document types |
+| Custom model | Model trained for specific extraction requirements |
+| Composed model | Collection of custom models exposed through one model |
+| Bounding region | Location of extracted content within a document |
+| Confidence score | Indicator of model confidence in an extracted result |
+| Key-value pair | Relationship between a field name and its extracted value |
+| Selection mark | Checkbox or similar selectable mark in a document |
+
+## 14. Interview and Practical Questions
+
+1. What is Azure AI Document Intelligence?
+2. What is the difference between OCR and document layout analysis?
+3. What are prebuilt and custom models?
+4. When would you use the Read model instead of the Layout model?
+5. What is a composed model?
+6. How does Document Intelligence extract tables?
+7. How can Document Intelligence improve a RAG application?
+8. Does Document Intelligence replace Azure AI Search?
+9. What is the difference between Document Intelligence and Azure AI Language?
+10. How should an application handle low-confidence extraction results?
+11. What are the limitations of the free tier?
+12. How can extracted document content be converted into embeddings?
+
+## 15. Key Takeaways
+
+- Azure AI Document Intelligence extracts text, structure, and information from documents.
+- OCR is one of its important capabilities, but the service provides more than OCR.
+- Read and Layout models serve different extraction requirements.
+- Prebuilt models support common document types.
+- Custom models support organization-specific extraction requirements.
+- Extracted content can be used in search, analytics, automation, and RAG applications.
+- Document Intelligence complements Azure AI Search rather than replacing it.

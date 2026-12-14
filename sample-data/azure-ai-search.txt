@@ -1,0 +1,27 @@
+
+Azure AI Search
+
+Azure AI Search is a cloud-based search service
+provided by Microsoft Azure.
+
+It supports full-text search, vector search,
+and hybrid search.
+
+Vector search allows applications to find
+content based on semantic similarity rather
+than only matching exact keywords.
+
+In a Retrieval Augmented Generation application,
+documents are first divided into smaller chunks.
+Each chunk is converted into an embedding vector.
+
+These vectors are stored in an Azure AI Search index.
+When a user asks a question, the application
+generates an embedding for the question and searches
+for similar document vectors.
+
+The retrieved document chunks are then passed
+to a language model as context.
+
+The language model uses this context to generate
+an answer grounded in the source documents.

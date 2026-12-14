@@ -1,0 +1,32 @@
+
+import "dotenv/config";
+
+function getRequiredEnv(name: string): string {
+  const value = process.env[name];
+
+  if (!value) {
+    throw new Error(`Missing environment variable: ${name}`);
+  }
+
+  return value;
+}
+
+export const config = {
+  foundryEndpoint: getRequiredEnv("FOUNDRY_ENDPOINT"),
+  foundryApiKey: getRequiredEnv("FOUNDRY_API_KEY"),
+  foundryDeployment: getRequiredEnv("FOUNDRY_DEPLOYMENT"),
+  foundryEmbeddingDeployment: getRequiredEnv("FOUNDRY_EMBEDDING_DEPLOYMENT"),
+  azureSearchEndpoint: getRequiredEnv("AZURE_SEARCH_ENDPOINT"),
+  azureSearchAdminKey: getRequiredEnv("AZURE_SEARCH_ADMIN_KEY"),
+  azureSearchIndex: getRequiredEnv("AZURE_SEARCH_INDEX"),
+  openRouterBaseUrl: getRequiredEnv("OPENROUTER_BASE_URL"),
+  openRouterApiKey: getRequiredEnv("OPENROUTER_API_KEY"),
+  openRouterModel: getRequiredEnv("OPENROUTER_MODEL"),
+  llmProvider: getRequiredEnv("LLM_PROVIDER"),
+  sematicConfig: getRequiredEnv("AZURE_SEARCH_SEMANTIC"),
+  cosmosEndpoint: getRequiredEnv("COSMOS_ENDPOINT"),
+  cosmosKey: getRequiredEnv("COSMOS_KEY"),
+  cosmosDatabaseId: getRequiredEnv("COSMOS_DATABASE_ID"),
+  cosmosConversationsContainer: getRequiredEnv("COSMOS_CONVERSATIONS_CONTAINER"),
+  cosmosMessagesContainer: getRequiredEnv("COSMOS_MESSAGES_CONTAINER"),
+};

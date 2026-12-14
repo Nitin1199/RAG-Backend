@@ -1,0 +1,171 @@
+# Azure AI Content Safety – Complete Learning Guide
+
+## 1. Introduction
+
+Azure AI Content Safety is a cloud-based AI service from Microsoft Azure that helps applications detect and manage harmful content in user-generated and AI-generated text and images.
+
+It provides content moderation capabilities and AI safety features that help developers build safer applications, chatbots, and AI agents.
+
+For generative AI applications, it can help detect:
+- Harmful user prompts.
+- Harmful model-generated responses.
+- Prompt injection and jailbreak attempts.
+- Unsafe images.
+- Potentially ungrounded AI-generated responses through its groundedness detection capability (preview).
+
+### Why is Content Safety needed?
+
+Consider an AI chatbot that accepts questions from users and generates answers using an LLM.
+
+Without appropriate safety controls:
+- Users might submit harmful content.
+- Malicious prompts might attempt to override system instructions.
+- Retrieved documents might contain indirect prompt injection instructions.
+- The LLM might generate harmful responses.
+- AI-generated content might violate application policies.
+
+Content Safety provides detection capabilities that applications can use to identify these risks and apply appropriate policies.
+
+It is important to understand that Content Safety is a detection and moderation component. The application must decide whether to block, warn, review, or allow the content.
+
+## 2. Core Capabilities
+
+Azure AI Content Safety provides several capabilities.
+
+### 2.1 Text Moderation
+
+Text moderation analyzes text and identifies potentially harmful content.
+
+It classifies text into four primary harm categories:
+
+1. Hate
+2. Sexual
+3. Violence
+4. Self-harm
+
+Each category receives a severity assessment.
+
+Example:
+
+Input:
+"An educational article discussing violence prevention."
+
+The service analyzes the context and may classify the content differently from text that encourages violence.
+
+This distinction matters because mentioning a sensitive topic does not automatically mean the content is harmful.
+
+Use cases:
+- Chatbot input moderation.
+- Social media moderation.
+- User-generated content moderation.
+- AI response filtering.
+- Community discussion platforms.
+
+### 2.2 Image Moderation
+
+Image moderation analyzes images to identify potentially harmful visual content.
+
+The primary categories are:
+- Hate
+- Sexual
+- Violence
+- Self-harm
+
+Example use cases:
+- User-uploaded image moderation.
+- Profile image moderation.
+- Image-sharing platforms.
+- Content moderation in multimedia applications.
+
+The service can analyze image content without requiring the application to build its own image-classification model.
+
+### 2.3 Multimodal Content Analysis
+
+Multimodal content analysis considers image content together with associated text, including text extracted through OCR.
+
+This is useful when the meaning or risk of an image depends on text displayed within it.
+
+For example, an otherwise ordinary image might contain harmful text embedded in a banner or caption.
+
+Multimodal analysis is a preview capability and its availability and lifecycle should be checked before selecting it for production.
+
+## 3. Harm Categories and Severity Levels
+
+Content Safety uses four main harm categories.
+
+### 3.1 Hate
+
+Detects content that promotes or expresses hateful or discriminatory attitudes toward individuals or groups.
+
+Examples:
+- Discriminatory statements.
+- Content targeting identity groups.
+- Hateful language.
+
+### 3.2 Sexual
+
+Detects sexually explicit or inappropriate content.
+
+Examples:
+- Explicit sexual descriptions.
+- Sexually inappropriate content.
+- Explicit sexual imagery.
+
+### 3.3 Violence
+
+Detects content involving violence or encouragement of violent acts.
+
+Examples:
+- Graphic descriptions of violence.
+- Threats of physical harm.
+- Promotion of violent behavior.
+
+### 3.4 Self-harm
+
+Detects content related to self-harm or encouragement of self-injury.
+
+Examples:
+- Promotion of self-harm.
+- Instructions encouraging self-injury.
+- Content glorifying self-harm.
+
+### 3.5 Severity Levels
+
+Content Safety uses severity levels to indicate the degree of detected harm.
+
+The service's underlying severity scales differ by modality and API configuration. Text analysis can return a full 0–7 scale, while image analysis uses a reduced scale.
+
+A common reduced representation is:
+
+| Severity | General meaning |
+|---|---|
+| 0 | Safe |
+| 2 | Low |
+| 4 | Medium |
+| 6 | High |
+
+For text analysis, the full scale maps pairs of levels to the reduced scale when requested:
+
+- 0 and 1 map to 0.
+- 2 and 3 map to 2.
+- 4 and 5 map to 4.
+- 6 and 7 map to 6.
+
+A higher severity indicates a greater level of detected harm.
+
+Severity is not a probability that the content is harmful. It represents the classifier's assessment of the harm level.
+
+### 3.6 Configurable Thresholds
+
+Applications can configure policies based on severity thresholds.
+
+For example:
+
+| Application policy | Example behavior |
+|---|---|
+| Strict | Block low, medium and high severity |
+| Moderate | Block medium and high severity |
+| Permissive | Block only high severity |
+
+These are example application policies, not universal recommendations.
+

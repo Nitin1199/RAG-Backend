@@ -1,0 +1,623 @@
+# Azure AI Language – Complete Learning Guide
+
+## 1. Introduction
+
+Azure AI Language, also known as Azure Language in Foundry Tools, is a cloud-based Natural Language Processing (NLP) service from Microsoft Azure.
+
+It helps applications understand, analyze, classify, and extract information from natural language text.
+
+Traditional applications often rely on predefined rules and keyword matching to process text. However, human language contains ambiguity, different sentence structures, multiple languages, and contextual meaning.
+
+Azure AI Language provides prebuilt and customizable AI capabilities to process this information.
+
+### Why is Azure AI Language needed?
+
+Consider an application that receives thousands of customer support messages.
+
+Example:
+
+"I am having trouble logging into my account. The application keeps showing an authentication error."
+
+An application may need to determine:
+- What is the user's intent?
+- What are the important phrases?
+- Is the message positive or negative?
+- Does it contain personal information?
+- Which language is being used?
+- Are there any important entities such as people, organizations, or locations?
+
+Azure AI Language provides NLP capabilities that help applications answer these questions.
+
+## 2. Core Capabilities
+
+Azure Language provides several capabilities for processing natural language.
+
+Microsoft currently distinguishes core capabilities from legacy capabilities. Core capabilities should generally be preferred for new implementations, while legacy capabilities remain relevant for existing applications and established workloads.
+
+### 2.1 Named Entity Recognition (NER)
+
+Named Entity Recognition identifies important entities in text and classifies them into predefined categories.
+
+Common entity types include:
+- Person
+- Organization
+- Location
+- Date and time
+- Quantity
+- Percentage
+- Currency
+- Address
+
+Example input:
+
+"Satya Nadella is the CEO of Microsoft, headquartered in Redmond."
+
+Possible extracted entities:
+
+| Text | Entity category |
+|---|---|
+| Satya Nadella | Person |
+| Microsoft | Organization |
+| Redmond | Location |
+
+NER is useful for:
+- Extracting important information from documents.
+- Enriching search indexes.
+- Identifying organizations and locations.
+- Processing customer support messages.
+- Building knowledge extraction pipelines.
+
+NER identifies entities but does not necessarily determine the complete meaning or relationship of every sentence.
+
+### 2.2 Custom Named Entity Recognition (Custom NER)
+
+Prebuilt NER recognizes common entity categories. However, business applications often contain domain-specific terminology.
+
+For example, an engineering organization might need to identify:
+- Project IDs
+- Product codes
+- Business units
+- Internal document classifications
+- Equipment identifiers
+
+These may not be adequately covered by standard entity categories.
+
+Custom NER allows organizations to define their own entity types and train models using labeled examples.
+
+Typical workflow:
+
+1. Define the entity schema.
+2. Collect representative text documents.
+3. Label the required entities.
+4. Train the custom model.
+5. Evaluate model performance.
+6. Deploy the model.
+7. Submit new text for entity extraction.
+
+Custom NER is useful when standard entity recognition does not cover the organization's vocabulary.
+
+### 2.3 Personally Identifiable Information (PII) Detection
+
+PII detection identifies sensitive personal information in text.
+
+Examples include:
+- Person names
+- Email addresses
+- Phone numbers
+- Addresses
+- Identification numbers
+- Financial account information
+
+Example input:
+
+"Contact John Smith at john.smith@example.com or call 9876543210."
+
+Illustrative detection output:
+
+| Detected value | Category |
+|---|---|
+| John Smith | Person |
+| john.smith@example.com | Email |
+| 9876543210 | Phone number |
+
+Applications can use PII detection to:
+- Identify sensitive information.
+- Redact personal information.
+- Protect customer conversations.
+- Prepare documents for controlled processing.
+- Reduce unnecessary exposure of personal data.
+
+PII detection supports both identification and redaction workflows.
+
+Important: PII detection is not guaranteed to identify every sensitive value. Applications should not treat it as a complete data-loss-prevention solution.
+
+### 2.4 Language Detection
+
+Language detection identifies the language used in a text input.
+
+Example:
+
+Input:
+"Bonjour, comment allez-vous?"
+
+Possible output:
+- Language: French
+- Language code: fr
+- Confidence score: returned by the model
+
+Other examples:
+- English: en
+- Hindi: hi
+- Spanish: es
+- German: de
+
+Use cases:
+- Multilingual chatbots.
+- Automatic language routing.
+- Document classification.
+- Customer support systems.
+- Multilingual search applications.
+
+Language detection can help applications decide which downstream processing workflow to use.
+
+Supported languages vary by capability, so language support should be checked for the specific API.
+
+## 3. Legacy Language Capabilities
+
+Azure Language also provides established capabilities that remain relevant for existing implementations.
+
+Microsoft identifies the following as legacy capabilities:
+- Key phrase extraction.
+- Sentiment analysis and opinion mining.
+- Summarization.
+- Entity linking.
+- Custom text classification.
+- Conversational Language Understanding (CLU).
+- Orchestration workflow.
+- Custom Question Answering.
+
+These capabilities are supported for established workloads. For new development, review Microsoft's current guidance and recommended architecture before selecting a legacy feature.
+
+### 3.1 Key Phrase Extraction
+
+Key phrase extraction identifies the most important concepts in a text document.
+
+Example input:
+
+"Azure AI Search provides vector search, keyword search, and hybrid search capabilities for building intelligent search applications."
+
+Possible key phrases:
+- Azure AI Search
+- Vector search
+- Keyword search
+- Hybrid search
+- Intelligent search applications
+
+Key phrase extraction is useful for:
+- Document indexing.
+- Content categorization.
+- Search enrichment.
+- Topic identification.
+- Metadata generation.
+
+Unlike NER, key phrase extraction focuses on important concepts rather than assigning entities to predefined categories.
+
+### 3.2 Sentiment Analysis
+
+Sentiment analysis determines whether a piece of text expresses positive, negative, or neutral sentiment.
+
+Example:
+
+"I am very happy with the application's performance."
+
+Possible result:
+- Sentiment: Positive
+
+Another example:
+
+"The application is slow and frequently crashes."
+
+Possible result:
+- Sentiment: Negative
+
+Sentiment analysis is useful for:
+- Customer feedback analysis.
+- Product reviews.
+- Customer support monitoring.
+- Brand perception analysis.
+- Survey analysis.
+
+Sentiment analysis can also return confidence scores associated with sentiment categories.
+
+### 3.3 Opinion Mining
+
+Opinion mining extends sentiment analysis by identifying sentiment associated with specific aspects or targets.
+
+Example:
+
+"The application has an excellent user interface, but its performance is poor."
+
+Possible analysis:
+
+| Aspect | Sentiment |
+|---|---|
+| User interface | Positive |
+| Performance | Negative |
+
+This is more detailed than assigning one overall sentiment to the entire sentence.
+
+Use cases:
+- Product review analysis.
+- Customer feedback.
+- Service quality monitoring.
+- Feature-level feedback analysis.
+
+### 3.4 Text Summarization
+
+Text summarization reduces lengthy content into shorter, meaningful information.
+
+Two important approaches are:
+
+**Extractive summarization**
+
+Selects important sentences directly from the original document.
+
+The selected sentences preserve the original wording.
+
+**Abstractive summarization**
+
+Generates a shorter summary using newly constructed sentences while preserving the main meaning.
+
+Example:
+
+Original:
+"Azure AI Search is a cloud search service that provides full-text search, vector search, and hybrid search capabilities. It allows applications to retrieve relevant information from large collections of documents."
+
+Possible summary:
+"Azure AI Search provides multiple search capabilities to retrieve relevant information from documents."
+
+Summarization is useful for:
+- Long document processing.
+- Meeting summaries.
+- Customer support conversations.
+- Report summarization.
+- Knowledge management.
+
+### 3.5 Entity Linking
+
+Entity linking identifies entities in text and attempts to resolve them to specific entries in an external knowledge source.
+
+Example:
+
+"Apple announced a new product."
+
+The word "Apple" could refer to:
+- Apple Inc., the technology company.
+- An apple, the fruit.
+
+Entity linking attempts to identify the intended entity using context and can return knowledge-base links.
+
+This is useful for:
+- Knowledge graph construction.
+- Entity disambiguation.
+- Information extraction.
+- Connecting documents to external knowledge sources.
+
+### 3.6 Conversational Language Understanding (CLU)
+
+Conversational Language Understanding identifies the intent behind a user's message and extracts relevant entities.
+
+For example:
+
+"Book a flight from Mumbai to Delhi tomorrow."
+
+Possible interpretation:
+
+Intent: BookFlight
+
+Entities:
+- Departure city: Mumbai
+- Destination city: Delhi
+- Travel date: Tomorrow
+
+CLU is useful for:
+- Virtual assistants.
+- Customer service chatbots.
+- Booking applications.
+- Conversational workflows.
+- Task-oriented assistants.
+
+CLU can also support multi-turn conversations and entity slot filling.
+
+It is the Azure Language successor to the deprecated Language Understanding Intelligent Service (LUIS).
+
+### 3.7 Custom Text Classification
+
+Custom text classification allows organizations to classify text into categories they define.
+
+For example, a support application may define:
+
+- Technical Issue
+- Billing Issue
+- Account Access
+- Feature Request
+- General Inquiry
+
+Input:
+
+"I cannot reset my password."
+
+Possible classification:
+
+Account Access
+
+Custom text classification is useful when generic categories do not meet business requirements.
+
+### 3.8 Question Answering
+
+Custom Question Answering allows developers to build knowledge-based question-answering applications using curated question-and-answer content.
+
+It can support:
+- FAQ systems.
+- Internal help desks.
+- Product support.
+- Knowledge-base applications.
+
+It is important to distinguish this capability from a general-purpose LLM-based RAG application.
+
+Custom Question Answering is a specific knowledge-base question-answering capability, while a custom RAG application can combine vector search, hybrid search, metadata filters, conversation history, and an external LLM.
+
+## 4. Text Analytics for Health
+
+Azure Language also provides Text Analytics for Health.
+
+It analyzes clinical and biomedical text to extract medical information.
+
+Capabilities include:
+- Medical entity extraction.
+- Medical terminology recognition.
+- Relationship extraction.
+- Assertion detection.
+
+Example:
+
+"Patient reports a history of diabetes and currently takes medication."
+
+The service may identify:
+- Diabetes as a medical condition.
+- Medication as a treatment-related entity.
+
+It can also identify relationships and contextual assertions.
+
+Use cases:
+- Clinical document analysis.
+- Healthcare information extraction.
+- Medical research.
+- Clinical data processing.
+
+This capability is designed for healthcare text and is distinct from general-purpose NER.
+
+## 5. How Azure AI Language Works
+
+A typical NLP workflow follows these steps:
+
+1. An application submits text to Azure Language.
+2. The application selects the required NLP capability.
+3. The service processes the text using the relevant model.
+4. The model identifies entities, phrases, language, sentiment, or other requested information.
+5. The service returns structured results.
+6. The application consumes the results for downstream processing.
+
+Example:
+
+```text
+Input Text
+    |
+    v
+Azure AI Language
+    |
+    +---- Named Entity Recognition
+    |
+    +---- PII Detection
+    |
+    +---- Language Detection
+    |
+    +---- Key Phrase Extraction
+    |
+    +---- Sentiment Analysis
+    |
+    v
+Structured Analysis Results
+    |
+    v
+Application Processing
+```
+
+Different capabilities have different API operations and model requirements. They are not necessarily executed together in one request.
+
+## 6. Azure AI Language Architecture
+
+A typical application architecture looks like this:
+
+```text
+User / Document / Application
+            |
+            v
+      Node.js Backend
+            |
+            v
+       Azure Language
+            |
+            +---- Entity Recognition
+            |
+            +---- PII Detection
+            |
+            +---- Language Detection
+            |
+            +---- Sentiment Analysis
+            |
+            +---- Key Phrase Extraction
+            |
+            v
+     Structured NLP Results
+            |
+            v
+      Application Logic
+            |
+            +---- Metadata enrichment
+            |
+            +---- Classification
+            |
+            +---- Data redaction
+            |
+            +---- Search indexing
+```
+
+The application decides how the extracted information should be stored and used.
+
+## 7. Azure AI Language in RAG Applications
+
+Azure AI Language can complement an existing RAG architecture by enriching document content before indexing.
+
+Consider a collection of enterprise documents.
+
+The application can use language-processing capabilities to extract:
+- Important people and organizations.
+- Locations and dates.
+- Key phrases.
+- Sensitive personal information.
+- Language information.
+
+The extracted information can be used as metadata or for additional processing.
+
+A possible workflow:
+
+```text
+Document Upload
+       |
+       v
+Text Extraction
+       |
+       v
+Chunking
+       |
+       v
+Azure AI Language
+       |
+       +---- Entity Recognition
+       |
+       +---- Key Phrase Extraction
+       |
+       +---- PII Detection
+       |
+       v
+Metadata Enrichment
+       |
+       v
+Embedding Generation
+       |
+       v
+Azure AI Search
+       |
+       v
+Vector / Hybrid Retrieval
+       |
+       v
+LLM Response Generation
+```
+
+### Example: Enterprise document enrichment
+
+Consider a document containing:
+
+"Microsoft opened a new engineering office in Bengaluru in January 2026."
+
+Language processing could identify:
+
+| Extracted information | Value |
+|---|---|
+| Organization | Microsoft |
+| Location | Bengaluru |
+| Date | January 2026 |
+| Key phrases | Engineering office |
+
+The application could store these values as searchable metadata, provided the index schema supports the required fields.
+
+This can improve filtering and document discovery.
+
+### Important distinction
+
+Azure AI Language does not replace:
+- Embedding models.
+- Vector databases.
+- Azure AI Search.
+- LLMs.
+
+It provides NLP enrichment capabilities that can complement these components.
+
+## 8. Azure AI Language vs Azure AI Document Intelligence
+
+These services solve different problems.
+
+| Azure AI Language | Azure AI Document Intelligence |
+|---|---|
+| Understands and analyzes natural language | Extracts text and structure from documents |
+| Identifies entities and key phrases | Extracts paragraphs and tables |
+| Performs PII detection | Extracts structured document fields |
+| Detects language | Performs OCR and layout analysis |
+| Analyzes sentiment | Supports prebuilt document models |
+
+Example:
+
+Consider a scanned invoice.
+
+- Document Intelligence extracts the invoice number, tables, supplier name, and total amount.
+- Azure AI Language can analyze extracted text to identify entities, phrases, and sensitive information.
+
+The services can complement each other in a document-processing pipeline.
+
+## 9. Azure AI Language vs Azure AI Content Safety
+
+| Azure AI Language | Azure AI Content Safety |
+|---|---|
+| Analyzes natural language | Detects potentially harmful content |
+| Extracts named entities | Identifies harm categories |
+| Detects and redacts PII | Moderates text and images |
+| Detects language | Detects supported prompt injection risks |
+| Supports sentiment analysis | Supports safety moderation policies |
+
+Example:
+
+Input:
+"John works at Microsoft and is developing an AI chatbot."
+
+Azure AI Language can identify John as a person and Microsoft as an organization.
+
+Content Safety focuses on detecting whether the content presents a safety concern.
+
+## 10. Current Core vs Legacy Capabilities
+
+Microsoft currently separates Azure Language capabilities into core and legacy groups.
+
+### Core capabilities
+
+- Named Entity Recognition.
+- Custom Named Entity Recognition.
+- PII detection.
+- Language detection.
+- Text Analytics for Health.
+
+### Legacy capabilities
+
+- Key phrase extraction.
+- Sentiment analysis and opinion mining.
+- Summarization.
+- Entity linking.
+- Custom text classification.
+- Conversational Language Understanding.
+- Orchestration workflow.
+- Question Answering.
+
+Legacy capabilities remain relevant for established implementations, but Microsoft recommends prioritizing core capabilities for new development where applicable.
+
+Always verify the lifecycle,

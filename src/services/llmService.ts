@@ -1,0 +1,122 @@
+
+import { contextualizeAzureQuestion, generateRagResponse as generateAzureResponse } from "./azureFoundryService";
+import { contextualizeOpenRouterQuestion, generateOpenRouterResponse } from "./openRouterService";
+import { config } from "../config/env";
+import { logger } from "../utils/logger";
+import type { ConversationMessage } from "./conversationService";
+
+export interface LLMResponse {
+  answer: string;
+  model: string;
+  usage:
+    | {
+        promptTokens: number;
+        completionTokens: number;
+        totalTokens: number;
+      }
+    | undefined;
+}
+
+type LLMProvider = "azure" | "openrouter";
+
+function getLLMModel(provider: LLMProvider): string {
+  return provider === "azure" ? config.foundryDeployment : config.openRouterModel;
+}
+
+function getLLMProvider(): LLMProvider {
+  const provider = config.llmProvider?.toLowerCase();
+
+  if (provider === "azure" || provider === "openrouter") {
+    return provider;
+  }
+
+  throw new Error(
+    `Invalid LLM_PROVIDER: ${provider}. Supported providers: azure, openrouter`
+  );
+}
+
+export async function contextualizeQuestion(
+  question: string,
+  history: ConversationMessage[],
+  requestId?: string
+): Promise<string> {
+  if (history.length === 0) {
+    return question;
+  }
+
+  const provider = getLLMProvider();
+
+  logger
+    .child({ requestId })
+    .info(
+      { provider, model: getLLMModel(provider) },
+      "[LLM] Contextualizing question"
+    );
+
+  switch (provider) {
+    case "azure":
+      return contextualizeAzureQuestion(question, history);
+
+    case "openrouter":
+      return contextualizeOpenRouterQuestion(question, history);
+
+    default:
+      throw new Error(`Unsupported LLM provider: ${provider}`);
+  }
+}
+
+export async function generateLLMResponse(
+  question: string,
+  context: string,
+  requestId?: string
+): Promise<LLMResponse> {
+  const provider = getLLMProvider();
+  const requestLogger = logger.child({ requestId });
+  const startTime = Date.now();
+
+  requestLogger.info(
+    { provider, model: getLLMModel(provider) },
+    "[LLM] Provider and model selected"
+  );
+
+  let result: LLMResponse;
+
+  switch (provider) {
+    case "azure": {
+      const response = await generateAzureResponse(question, context);
+
+      result = {
+        answer: response.answer,
+        model: response.model,
+        usage: response.usage,
+      };
+      break;
+    }
+
+    case "openrouter": {
+      const response = await generateOpenRouterResponse(question, context);
+
+      result = {
+        answer: response.answer,
+        model: response.model,
+        usage: response.usage,
+      };
+      break;
+    }
+
+    default:
+      throw new Error(`Unsupported LLM provider: ${provider}`);
+  }
+
+  requestLogger.info(
+    {
+      provider,
+      model: result.model,
+      usage: result.usage,
+      durationMs: Date.now() - startTime,
+    },
+    "[LLM] Generation completed"
+  );
+
+  return result;
+}
