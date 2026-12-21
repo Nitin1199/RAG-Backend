@@ -11,6 +11,7 @@ import type { ZodType } from "zod";
 interface ValidatedRequest {
   body?: unknown;
   params?: Request["params"];
+  query?: unknown;
 }
 
 export function validateRequest(schema: ZodType<ValidatedRequest>) {
@@ -40,6 +41,10 @@ export function validateRequest(schema: ZodType<ValidatedRequest>) {
 
     req.body = result.data.body ?? req.body;
     req.params = result.data.params ?? req.params;
+
+    // Express 5 makes req.query a read-only getter, so the parsed (coerced and
+    // defaulted) query is exposed on res.locals instead.
+    res.locals.validatedQuery = result.data.query ?? {};
     next();
   };
 }

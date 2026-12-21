@@ -8,6 +8,7 @@ import type { ConversationMessage } from "./conversationService";
 export interface LLMResponse {
   answer: string;
   model: string;
+  truncated?: boolean;
   usage:
     | {
         promptTokens: number;
@@ -55,10 +56,10 @@ export async function contextualizeQuestion(
 
   switch (provider) {
     case "azure":
-      return contextualizeAzureQuestion(question, history);
+      return contextualizeAzureQuestion(question, history, requestId);
 
     case "openrouter":
-      return contextualizeOpenRouterQuestion(question, history);
+      return contextualizeOpenRouterQuestion(question, history, requestId);
 
     default:
       throw new Error(`Unsupported LLM provider: ${provider}`);
@@ -94,7 +95,7 @@ export async function generateLLMResponse(
     }
 
     case "openrouter": {
-      const response = await generateOpenRouterResponse(question, context);
+      const response = await generateOpenRouterResponse(question, context, requestId);
 
       result = {
         answer: response.answer,

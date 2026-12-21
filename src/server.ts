@@ -23,11 +23,11 @@ const serverPromise = startServer();
 
 // Graceful shutdown
 function shutdown(signal: string) {
-  console.log(`[SERVER] ${signal} received. Closing server...`);
+  logger.info({ signal }, "Shutdown signal received, closing server");
 
   serverPromise.then((server) => {
     server.close(() => {
-      console.log("[SERVER] HTTP server closed.");
+      logger.info("HTTP server closed");
       process.exit(0);
     });
   });

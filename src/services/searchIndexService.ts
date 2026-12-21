@@ -2,6 +2,7 @@ import { SearchIndexClient, type SearchIndex } from "@azure/search-documents";
 
 import { AzureKeyCredential } from "@azure/core-auth";
 import { config } from "../config/env";
+import { logger } from "../utils/logger";
 
 const indexClient = new SearchIndexClient(
   config.azureSearchEndpoint,
@@ -90,7 +91,7 @@ export async function createSearchIndex() {
 
   const result = await indexClient.createOrUpdateIndex(index);
 
-  console.log(`Search index created or updated: ${result.name}`);
+  logger.info({ indexName: result.name }, "Search index created or updated");
 
   return result;
 }

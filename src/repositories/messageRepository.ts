@@ -66,6 +66,14 @@ export async function findRecentByConversation(
   return resources.reverse();
 }
 
+// Deleting in bounded batches avoids firing thousands of requests at once
+// (which would trigger 429 throttling) for very long conversations.
+const DELETE_BATCH_SIZE = 20;
+
+/**
+ * Delete every message of a conversation. Idempotent: messages that are already
+ * gone (404) are ignored, so a retry after a partial failure just finishes the job.
+ */
 export async function removeByConversation(
   conversationId: string,
 ): Promise<void> {
@@ -82,12 +90,22 @@ export async function removeByConversation(
     })
     .fetchAll();
 
-  // Delete each message using its partition key.
-  await Promise.all(
-    resources.map((message) =>
-      messagesContainer
-        .item(message.id, conversationId)
-        .delete(),
-    ),
-  );
+  for (let i = 0; i < resources.length; i += DELETE_BATCH_SIZE) {
+    const batch = resources.slice(i, i + DELETE_BATCH_SIZE);
+
+    // Delete each message using its partition key.
+    await Promise.all(
+      batch.map(async (message) => {
+        try {
+          await messagesContainer
+            .item(message.id, conversationId)
+            .delete();
+        } catch (error: any) {
+          if (error?.code !== 404) {
+            throw error;
+          }
+        }
+      }),
+    );
+  }
 }

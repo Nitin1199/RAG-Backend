@@ -1,5 +1,6 @@
 import OpenAI from "openai";
 import { config } from "../config/env";
+import { logger } from "../utils/logger";
 import type { ConversationMessage } from "./conversationService";
 import { RAG_SYSTEM_PROMPT } from "../prompts/ragPrompt";
 
@@ -15,6 +16,7 @@ const client = new OpenAI({
 export async function contextualizeAzureQuestion(
   question: string,
   history: ConversationMessage[],
+  requestId?: string,
 ): Promise<string> {
   const conversationHistory = history
     .map((message) => `${message.role}: ${message.content}`)
@@ -57,7 +59,9 @@ ${question}
   const rewrittenQuery = response.choices[0]?.message?.content?.trim();
 
   if (!rewrittenQuery) {
-    console.warn("[Azure] Query contextualization returned empty content.");
+    logger
+      .child({ requestId })
+      .warn({ provider: "azure" }, "Query contextualization returned empty content");
     return question;
   }
 

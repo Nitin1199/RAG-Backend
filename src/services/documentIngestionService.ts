@@ -4,6 +4,7 @@ import { AzureKeyCredential } from "@azure/core-auth";
 import { createHash } from "node:crypto";
 
 import { config } from "../config/env";
+import { logger } from "../utils/logger";
 import { generateEmbedding } from "./embeddingService";
 import { splitIntoChunks } from "./chunkingService";
 
@@ -30,7 +31,7 @@ export async function ingestDocument(
   accessLevel: string,
   accessGroups: string[],
 ) {
-  console.log(`Starting ingestion: ${title}`);
+  logger.info({ documentId, title }, "Starting ingestion");
 
   // 1. Split document into chunks.
   const chunks = splitIntoChunks(
@@ -42,7 +43,7 @@ export async function ingestDocument(
     accessGroups
   );
 
-  console.log(`Generated ${chunks.length} chunks`);
+  logger.info({ documentId, chunkCount: chunks.length }, "Generated chunks");
 
   if (chunks.length === 0) {
     throw new Error("Document contains no text");
@@ -52,7 +53,7 @@ export async function ingestDocument(
   const documents = [];
 
   for (const chunk of chunks) {
-    console.log(`Generating embedding for ${chunk.id}`);
+    logger.debug({ chunkId: chunk.id }, "Generating embedding");
 
     const embedding = await generateEmbedding(chunk.content);
 
@@ -83,7 +84,7 @@ export async function ingestDocument(
     );
   }
 
-  console.log(`Successfully indexed ${documents.length} chunks`);
+  logger.info({ documentId, chunkCount: documents.length }, "Successfully indexed chunks");
 
   return {
     documentId,

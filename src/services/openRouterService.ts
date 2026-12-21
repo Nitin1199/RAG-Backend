@@ -1,6 +1,7 @@
 import OpenAI from "openai";
 import { config } from "../config/env";
-import type { ConversationMessage } from "./conversationService";
+import { logger } from "../utils/logger";
+import type { ConversationMessage } from "../interfaces/message";
 import { RAG_SYSTEM_PROMPT } from "../prompts/ragPrompt";
 
 const client = new OpenAI({
@@ -23,7 +24,9 @@ export interface OpenRouterResponse {
   truncated?: boolean;
 }
 
-function mapUsage(usage: OpenAI.CompletionUsage | undefined): OpenRouterUsage | undefined {
+function mapUsage(
+  usage: OpenAI.CompletionUsage | undefined,
+): OpenRouterUsage | undefined {
   if (!usage) return undefined;
 
   return {
@@ -36,7 +39,13 @@ function mapUsage(usage: OpenAI.CompletionUsage | undefined): OpenRouterUsage | 
 export async function contextualizeOpenRouterQuestion(
   question: string,
   history: ConversationMessage[],
+  requestId?: string,
 ): Promise<string> {
+  const requestLogger = logger.child({
+    requestId,
+    provider: "openrouter",
+  });
+
   const conversationHistory = history
     .map((message) => `${message.role}: ${message.content}`)
     .join("\n");
@@ -73,14 +82,22 @@ ${question}
       },
     ],
     temperature: 0,
+    max_tokens: 200,
   });
+
+  requestLogger.debug(
+    {
+      model: response.model,
+      usage: mapUsage(response.usage),
+    },
+    "[LLM] Query contextualization usage",
+  );
 
   const rewrittenQuery = response.choices[0]?.message?.content?.trim();
 
   if (!rewrittenQuery) {
-    console.warn(
-      "[OpenRouter] Query contextualization returned empty content.",
-    );
+    requestLogger.warn("Query contextualization returned empty content");
+
     return question;
   }
 
@@ -90,8 +107,14 @@ ${question}
 export async function generateOpenRouterResponse(
   question: string,
   context: string,
+  requestId?: string,
 ): Promise<OpenRouterResponse> {
-  console.log("[OpenRouter] Sending RAG request...");
+  const requestLogger = logger.child({
+    requestId,
+    provider: "openrouter",
+  });
+
+  requestLogger.debug("Sending RAG request");
 
   const systemPrompt = RAG_SYSTEM_PROMPT;
 
@@ -124,17 +147,6 @@ Please answer the question using the retrieved context.
       max_tokens: 1500,
     });
 
-    // Log response details for debugging
-    console.log(
-      "[OpenRouter] Finish reason:",
-      response.choices[0]?.finish_reason,
-    );
-    console.log("[OpenRouter] Response model:", response.model);
-    // console.log(
-    //   "[OpenRouter] Message:",
-    //   JSON.stringify(response.choices[0]?.message, null, 2),
-    // );
-
     const choice = response.choices[0];
 
     if (!choice) {
@@ -144,23 +156,35 @@ Please answer the question using the retrieved context.
     const content = choice.message?.content;
     const finishReason = choice.finish_reason;
 
+    const usage = mapUsage(response.usage);
+
+    requestLogger.info(
+      {
+        model: response.model,
+        finishReason,
+        promptTokens: usage?.promptTokens,
+        completionTokens: usage?.completionTokens,
+        totalTokens: usage?.totalTokens,
+      },
+      "[LLM] Answer generation usage",
+    );
+
     if (finishReason === "length") {
       if (typeof content === "string" && content.trim().length > 0) {
-        console.warn(
-          "[OpenRouter] Response was truncated because max_tokens was reached.",
+        requestLogger.warn(
+          "Response was truncated because max_tokens was reached",
         );
 
-        // Return the partial response rather than discarding it.
         return {
           answer: content.trim(),
           model: response.model,
-          usage: mapUsage(response.usage),
+          usage,
           truncated: true,
         };
       }
 
       throw new Error(
-        "OpenRouter response was truncated because the 800-token output limit was reached, and no usable content was returned. Try increasing max_tokens or reducing the prompt/context.",
+        "OpenRouter response was truncated because the configured max_tokens limit (1500) was reached.",
       );
     }
 
@@ -170,17 +194,15 @@ Please answer the question using the retrieved context.
       );
     }
 
-    const answer = content.trim();
-
-    console.log("OpenRouter generated response successfully!");
-
     return {
-      answer,
+      answer: content.trim(),
       model: response.model,
-      usage: mapUsage(response.usage),
+      usage,
+      truncated: false,
     };
   } catch (error: unknown) {
-    console.error("[OpenRouter] Request failed:", error);
+    requestLogger.error({ err: error }, "OpenRouter request failed");
+
     throw error;
   }
 }

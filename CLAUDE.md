@@ -1,0 +1,45 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Commands
+
+```bash
+npm run dev            # tsx watch src/server.ts (Express API on PORT, default 3000)
+npm run build          # tsc -> dist/
+npm start              # node dist/server.js
+npm run index:manage   # tsx src/scripts/manageSearchIndex.ts
+npx tsx src/tests/<file>.ts   # run one of the ad-hoc test scripts
+```
+
+There is no test framework or linter: `npm test` is a placeholder that fails. The files in `src/tests/` are standalone scripts that call real Azure/Cosmos/LLM services and print results. Some run on import (`testRagConversation.ts`, `testUser.ts`, `test-openRouter.ts`), so they spend real API calls.
+
+Config comes from `.env` (gitignored). `src/config/env.ts` throws `Missing environment variable: <NAME>` at import time if any variable is missing, and **all** are required: the `FOUNDRY_*`, `AZURE_SEARCH_*` (including `AZURE_SEARCH_SEMANTIC`, the semantic configuration name), `OPENROUTER_*`, `LLM_PROVIDER` and `COSMOS_*` variables. Even if you only use one LLM provider, the other's variables must still be set. Optional: `PORT`, `CLIENT_ORIGIN` (CORS, defaults to `http://localhost:5173`).
+
+## Architecture
+
+Express 5 + TypeScript ESM API for a RAG chatbot over Azure AI Search, with conversation history in Cosmos DB.
+
+**Request flow** (`POST /api/chat`): `app.ts` middleware (helmet, cors, json, pino logger, request id, `mockAuthMiddleware`) → `validateRequest(zod)` → `chatController` → `ragService.askQuestion` (`src/services/ragService.ts`). That function:
+1. Creates a conversation if no `conversationId` was given, then loads recent history *before* saving the new user message.
+2. If there is history, rewrites the question into a standalone search query (`contextualizeQuestion`). The search uses the rewritten query, but the final answer is generated from the original question.
+3. `searchDocuments` (`vectorSearchService.ts`) embeds the query and runs a hybrid (keyword + vector) search with semantic reranking.
+4. Builds an XML-ish context (`<conversation_history>`, `<retrieved_documents>`) and calls `generateLLMResponse`, then stores the assistant message together with its sources.
+
+**LLM provider switch**: `llmService.ts` dispatches on `LLM_PROVIDER` (`azure` | `openrouter`) to `azureFoundryService.ts` or `openRouterService.ts`. A new provider needs both a `contextualize…` and a `generate…` function wired into both switches. The system prompt is in `src/prompts/ragPrompt.ts`.
+
+**Authorization is enforced inside the search query.** `buildAuthorizationFilter` in `vectorSearchService.ts` builds an OData filter from the server-side `UserContext` (`req.user`). Documents are limited to the user's `businessUnit`, and to `accessLevel` `public`, `internal` (employees only), or `confidential`/`restricted` (only with a matching entry in `accessGroups`). Never build this filter from client input. `mockAuthMiddleware` currently hard-codes one user (`user-001`, Engineering) for every request. The test scripts reuse the same user.
+
+**Persistence layers**: controllers → `conversationService` → repositories (`conversationRepository`, `messageRepository`) → Cosmos containers from `config/cosmos.ts`. Conversations are partitioned by `userId` (`.item(id, userId)`), which scopes every read to the owning user. `server.ts` calls `initializeCosmos()` at startup, which only checks that the database and containers exist. They are not created, so provision them first. `MAX_HISTORY_MESSAGES` (10) caps the history sent to the LLM.
+
+**Conversation list, titles, `updatedAt`.** `GET /api/conversations` pages with Cosmos continuation tokens (`conversationRepository.findPageByUser`: single-partition `ORDER BY c.updatedAt DESC`, one `fetchNext()`, summary fields only; default 20, max 50, set in `config/pagination.ts`). `addMessage` does one conditional PATCH via `conversationRepository.recordActivity`: it bumps `updatedAt` and sets `title` (first user question, `utils/conversationTitle.ts`) only `IF NOT IS_DEFINED(c.title)`, so a title is never overwritten even under concurrent requests. Do not reintroduce whole-document `replace` for these updates. `validateRequest` puts the parsed query on `res.locals.validatedQuery` because Express 5's `req.query` is read-only. Deleting a conversation removes messages first, then the conversation, so a failed delete can be retried; there is no cross-container transaction.
+
+**Ingestion is not exposed over HTTP.** It is a service you call from a script: `documentIngestionService.ingestDocument(documentId, title, text, businessUnit, accessLevel, accessGroups)` chunks the text (~1000 characters, 150 overlap, `chunkingService.ts`), embeds each chunk (`text-embedding-3-small`, 1536 dimensions, checked in several places) and uploads it to the index. The commented-out `main()` blocks in `src/index.ts` show the usage; `index.ts` itself is a leftover scratch file, not the entry point (`server.ts` is). The index schema, including the vector and semantic configuration, is in `searchIndexService.ts`. `src/scripts/manageSearchIndex.ts` (list / backfill / delete) is driven by constants edited at the top of the file (`ACTION`, `DRY_RUN`, `DELETE_CONFIRMATION`), not by CLI arguments. `DRY_RUN` is currently `false`, so check it before running a backfill.
+
+## Conventions and gotchas
+
+- `tsconfig` uses `module: preserve` / `moduleResolution: bundler`, so imports have no `.js` extension. The code must run through `tsx`. `npm run build` followed by `npm start` runs plain `node` on the `dist/` output, which will fail on these extensionless imports (see README "Development notes").
+- `exactOptionalPropertyTypes` and `noUncheckedIndexedAccess` are on. Optional properties cannot be assigned `undefined`; spread them in conditionally, as in the `filter` handling in `vectorSearchService.ts`.
+- Route handlers are wrapped in `asyncHandler`. Throw `AppError` for HTTP errors; `errorMiddleware` formats the response.
+- Log with the pino `logger` and use `logger.child({ requestId })`. Don't log user IDs, groups or the authorization filter.
+- `README.md` is partly out of date. It describes the early CLI-style prototype (vector-only search, `index.ts` as the entry point, 7 env variables, hybrid search and filtering as "planned"). The code now has the Express API, hybrid search with semantic reranking, access filtering and Cosmos. Trust the code over the README.

@@ -1,9 +1,5 @@
-
 import { searchDocuments } from "./vectorSearchService";
-import {
-  contextualizeQuestion,
-  generateLLMResponse,
-} from "./llmService";
+import { contextualizeQuestion, generateLLMResponse } from "./llmService";
 import { logger } from "../utils/logger";
 
 import {
@@ -11,6 +7,19 @@ import {
   addMessage,
   getRecentMessages,
 } from "./conversationService";
+
+import {
+  selectConversationHistory,
+  estimateHistoryTokens,
+} from "../utils/conversationHistory";
+
+import {
+  calculateDocumentTokenBudget,
+  selectDocumentChunks,
+  estimateTokens,
+} from "../utils/contextBudget";
+
+import { RAG_SYSTEM_PROMPT } from "../prompts/ragPrompt";
 
 import type { UserContext } from "../interfaces/userContext";
 
@@ -35,7 +44,6 @@ export async function askQuestion(
   }
 
   // 1. Resolve the conversation.
-  // Reuse the existing conversation or create a new one.
   let activeConversationId = conversationId;
 
   if (!activeConversationId) {
@@ -50,37 +58,36 @@ export async function askQuestion(
 
   // 2. Retrieve previous conversation history BEFORE
   // adding the current question.
-  const history = await getRecentMessages(
+  const storedHistory = await getRecentMessages(
     activeConversationId,
     userContext.userId,
+    20,
+  );
+
+  const history = selectConversationHistory(storedHistory);
+
+  requestLogger.info(
+    {
+      storedMessages: storedHistory.length,
+      selectedMessages: history.length,
+      estimatedTokens: estimateHistoryTokens(history),
+    },
+    "[RAG] Conversation history selected",
   );
 
   // 3. Store the current user question.
-  await addMessage(
-    activeConversationId,
-    userContext.userId,
-    "user",
-    question,
-  );
+  await addMessage(activeConversationId, userContext.userId, "user", question);
 
   try {
-    requestLogger.info(
-      "[RAG] Step 1: Retrieving relevant documents...",
-    );
+    requestLogger.info("[RAG] Step 1: Retrieving relevant documents...");
 
     // 4. Contextualize the question using conversation history.
     let searchQuery = question;
 
     if (history.length > 0) {
-      requestLogger.debug(
-        "[RAG] Contextualizing user question...",
-      );
+      requestLogger.debug("[RAG] Contextualizing user question...");
 
-      searchQuery = await contextualizeQuestion(
-        question,
-        history,
-        requestId,
-      );
+      searchQuery = await contextualizeQuestion(question, history, requestId);
 
       requestLogger.debug(
         {
@@ -125,8 +132,79 @@ export async function askQuestion(
       };
     }
 
-    // 7. Build context from retrieved document chunks.
-    const documentContext = searchResults
+    // 7. Build conversation history context.
+    const conversationContext = history
+      .map((message) => {
+        return `${message.role.toUpperCase()}: ${message.content}`;
+      })
+      .join("\n");
+
+    // 8. Calculate the available document context budget.
+    const documentTokenBudget = calculateDocumentTokenBudget(
+      RAG_SYSTEM_PROMPT,
+      question,
+      history,
+    );
+
+    // 9. Select document chunks within the token budget.
+    const selectedResults = selectDocumentChunks(
+      searchResults,
+      (result) => `
+        <document>
+          <source_id>${result.document.documentId}</source_id>
+          <title>${result.document.title}</title>
+          <content>${result.document.content}</content>
+        </document>
+      `,
+      documentTokenBudget,
+    );
+
+    const estimatedDocumentTokens = selectedResults.reduce(
+      (total, result) =>
+        total +
+        estimateTokens(`
+          <document>
+            <source_id>${result.document.documentId}</source_id>
+            <title>${result.document.title}</title>
+            <content>${result.document.content}</content>
+          </document>
+        `),
+      0,
+    );
+
+    requestLogger.info(
+      {
+        retrievedChunks: searchResults.length,
+        selectedChunks: selectedResults.length,
+        documentTokenBudget,
+        estimatedDocumentTokens,
+      },
+      "[RAG] Document context selected",
+    );
+
+    // 10. Handle cases where no chunks fit the context budget.
+    if (selectedResults.length === 0) {
+      const answer =
+        "I couldn't fit the retrieved information within the available context budget.";
+
+      await addMessage(
+        activeConversationId,
+        userContext.userId,
+        "assistant",
+        answer,
+      );
+
+      return {
+        conversationId: activeConversationId,
+        answer,
+        sources: [],
+        usage: undefined,
+        model: undefined,
+      };
+    }
+
+    // 11. Build document context using selected chunks only.
+    const documentContext = selectedResults
       .map((result) => {
         return `
           <document>
@@ -140,14 +218,7 @@ export async function askQuestion(
       })
       .join("\n");
 
-    // 8. Build conversation history context.
-    const conversationContext = history
-      .map((message) => {
-        return `${message.role.toUpperCase()}: ${message.content}`;
-      })
-      .join("\n");
-
-    // 9. Combine conversation history and retrieved documents.
+    // 12. Combine conversation history and retrieved documents.
     const context = `
       <conversation_history>
         ${conversationContext || "No previous conversation."}
@@ -158,19 +229,14 @@ export async function askQuestion(
       </retrieved_documents>
     `;
 
-    // 10. Generate answer using the original question
-    // and authorized retrieved context.
-    requestLogger.info(
-      "[RAG] Step 2: Generating answer using LLM...",
-    );
+    // 13. Generate answer using the original question
+    // and authorized, budget-selected context.
+    requestLogger.info("[RAG] Step 2: Generating answer using LLM...");
 
-    const llmResponse = await generateLLMResponse(
-      question,
-      context,
-      requestId,
-    );
+    const llmResponse = await generateLLMResponse(question, context, requestId);
 
-    const sources = searchResults.map((result) => ({
+    // 14. Return only sources actually included in the LLM context.
+    const sources = selectedResults.map((result) => ({
       documentId: result.document.documentId,
       title: result.document.title,
       content: result.document.content,
@@ -178,7 +244,7 @@ export async function askQuestion(
       rerankScore: result.rerankScore,
     }));
 
-    // 11. Store the generated assistant response with its sources.
+    // 15. Store the generated assistant response with its sources.
     await addMessage(
       activeConversationId,
       userContext.userId,
@@ -188,24 +254,25 @@ export async function askQuestion(
     );
 
     requestLogger.info(
-      { conversationId: activeConversationId },
+      {
+        conversationId: activeConversationId,
+        selectedChunks: selectedResults.length,
+        model: llmResponse.model,
+        usage: llmResponse.usage,
+      },
       "[RAG] Answer generated successfully",
     );
 
-    // 12. Return answer, sources and conversation ID.
+    // 16. Return answer, sources and conversation ID.
     return {
       conversationId: activeConversationId,
       answer: llmResponse.answer,
-
       sources,
       usage: llmResponse.usage,
       model: llmResponse.model,
     };
   } catch (error) {
-    requestLogger.error(
-      { err: error },
-      "[RAG] Question processing failed",
-    );
+    requestLogger.error({ err: error }, "[RAG] Question processing failed");
 
     throw error;
   }
