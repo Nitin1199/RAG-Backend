@@ -1,6 +1,11 @@
-
-import { contextualizeAzureQuestion, generateRagResponse as generateAzureResponse } from "./azureFoundryService";
-import { contextualizeOpenRouterQuestion, generateOpenRouterResponse } from "./openRouterService";
+import {
+  contextualizeAzureQuestion,
+  generateRagResponse as generateAzureResponse,
+} from "./azureFoundryService";
+import {
+  contextualizeOpenRouterQuestion,
+  generateOpenRouterResponse,
+} from "./openRouterService";
 import { config } from "../config/env";
 import { logger } from "../utils/logger";
 import type { ConversationMessage } from "./conversationService";
@@ -9,6 +14,7 @@ export interface LLMResponse {
   answer: string;
   model: string;
   truncated?: boolean;
+  durationMs: number;
   usage:
     | {
         promptTokens: number;
@@ -21,7 +27,9 @@ export interface LLMResponse {
 type LLMProvider = "azure" | "openrouter";
 
 function getLLMModel(provider: LLMProvider): string {
-  return provider === "azure" ? config.foundryDeployment : config.openRouterModel;
+  return provider === "azure"
+    ? config.foundryDeployment
+    : config.openRouterModel;
 }
 
 function getLLMProvider(): LLMProvider {
@@ -32,14 +40,14 @@ function getLLMProvider(): LLMProvider {
   }
 
   throw new Error(
-    `Invalid LLM_PROVIDER: ${provider}. Supported providers: azure, openrouter`
+    `Invalid LLM_PROVIDER: ${provider}. Supported providers: azure, openrouter`,
   );
 }
 
 export async function contextualizeQuestion(
   question: string,
   history: ConversationMessage[],
-  requestId?: string
+  requestId?: string,
 ): Promise<string> {
   if (history.length === 0) {
     return question;
@@ -51,7 +59,7 @@ export async function contextualizeQuestion(
     .child({ requestId })
     .info(
       { provider, model: getLLMModel(provider) },
-      "[LLM] Contextualizing question"
+      "[LLM] Contextualizing question",
     );
 
   switch (provider) {
@@ -69,7 +77,7 @@ export async function contextualizeQuestion(
 export async function generateLLMResponse(
   question: string,
   context: string,
-  requestId?: string
+  requestId?: string,
 ): Promise<LLMResponse> {
   const provider = getLLMProvider();
   const requestLogger = logger.child({ requestId });
@@ -77,10 +85,10 @@ export async function generateLLMResponse(
 
   requestLogger.info(
     { provider, model: getLLMModel(provider) },
-    "[LLM] Provider and model selected"
+    "[LLM] Provider and model selected",
   );
 
-  let result: LLMResponse;
+  let result: Omit<LLMResponse, "durationMs">;
 
   switch (provider) {
     case "azure": {
@@ -95,12 +103,19 @@ export async function generateLLMResponse(
     }
 
     case "openrouter": {
-      const response = await generateOpenRouterResponse(question, context, requestId);
+      const response = await generateOpenRouterResponse(
+        question,
+        context,
+        requestId,
+      );
 
       result = {
         answer: response.answer,
         model: response.model,
         usage: response.usage,
+        ...(response.truncated !== undefined && {
+          truncated: response.truncated,
+        }),
       };
       break;
     }
@@ -109,15 +124,17 @@ export async function generateLLMResponse(
       throw new Error(`Unsupported LLM provider: ${provider}`);
   }
 
+  const durationMs = Date.now() - startTime;
+
   requestLogger.info(
     {
       provider,
       model: result.model,
       usage: result.usage,
-      durationMs: Date.now() - startTime,
+      durationMs,
     },
-    "[LLM] Generation completed"
+    "[LLM] Generation completed",
   );
 
-  return result;
+  return { ...result, durationMs };
 }

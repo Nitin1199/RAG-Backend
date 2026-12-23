@@ -4,7 +4,7 @@ export interface MessageSource {
   documentId: string;
   title: string;
   content: string;
-  score?: number;
+  score?: number | undefined;
   rerankScore?: number | undefined;
 }
 

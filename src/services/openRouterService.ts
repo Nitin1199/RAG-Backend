@@ -7,8 +7,8 @@ import { RAG_SYSTEM_PROMPT } from "../prompts/ragPrompt";
 const client = new OpenAI({
   baseURL: config.openRouterBaseUrl,
   apiKey: config.openRouterApiKey,
-  timeout: 60_000,
-  maxRetries: 0,
+  timeout: 90_000,
+  maxRetries: 2,
 });
 
 export interface OpenRouterUsage {
@@ -144,10 +144,24 @@ Please answer the question using the retrieved context.
         },
       ],
       temperature: 0.2,
-      max_tokens: 1500,
+      max_tokens: config.llmMaxOutputTokens,
     });
 
     const choice = response.choices[0];
+
+    requestLogger.warn(
+      {
+        model: response.model,
+        finishReason: choice?.finish_reason,
+        hasContent: typeof choice?.message?.content === "string",
+        contentLength:
+          typeof choice?.message?.content === "string"
+            ? choice.message.content.length
+            : 0,
+        usage: mapUsage(response.usage),
+      },
+      "[LLM] Response diagnostics",
+    );
 
     if (!choice) {
       throw new Error("OpenRouter returned no completion choices");
@@ -170,22 +184,26 @@ Please answer the question using the retrieved context.
     );
 
     if (finishReason === "length") {
-      if (typeof content === "string" && content.trim().length > 0) {
-        requestLogger.warn(
-          "Response was truncated because max_tokens was reached",
+      if (typeof content !== "string" || content.trim().length === 0) {
+        throw new Error(
+          `OpenRouter response reached the completion token limit. ` +
+            `Model: ${response.model}, ` +
+            `Completion tokens: ${usage?.completionTokens ?? "unknown"}`,
         );
-
-        return {
-          answer: content.trim(),
-          model: response.model,
-          usage,
-          truncated: true,
-        };
       }
 
-      throw new Error(
-        "OpenRouter response was truncated because the configured max_tokens limit (1500) was reached.",
+      requestLogger.warn(
+        { model: response.model },
+        "Response was truncated because max_tokens was reached",
       );
+
+      // Return the partial response rather than discarding it.
+      return {
+        answer: content.trim(),
+        model: response.model,
+        usage,
+        truncated: true,
+      };
     }
 
     if (typeof content !== "string" || content.trim().length === 0) {

@@ -8,9 +8,8 @@ const client = new OpenAI({
   baseURL: `${config.foundryEndpoint.replace(/\/$/, "")}/openai/v1/`,
   apiKey: config.foundryApiKey,
 
-  // Diagnostic settings
-  timeout: 30_000,
-  maxRetries: 0,
+  timeout: 90_000,
+  maxRetries: 2,
 });
 
 export async function contextualizeAzureQuestion(

@@ -1,7 +1,4 @@
-
-import {
-  SearchClient,
-} from "@azure/search-documents";
+import { SearchClient } from "@azure/search-documents";
 
 import { AzureKeyCredential } from "@azure/core-auth";
 
@@ -9,6 +6,8 @@ import { config } from "../config/env";
 import { logger } from "../utils/logger";
 import { generateEmbedding } from "./embeddingService";
 import type { UserContext } from "../interfaces/userContext";
+
+const MIN_RERANK_SCORE = 2.0;
 
 // Shape of a document in the Azure AI Search index (see searchIndexService.ts).
 export interface SearchDocument {
@@ -29,16 +28,14 @@ function escapeODataValue(value: string): string {
 const searchClient = new SearchClient<SearchDocument>(
   config.azureSearchEndpoint,
   config.azureSearchIndex,
-  new AzureKeyCredential(config.azureSearchAdminKey)
+  new AzureKeyCredential(config.azureSearchAdminKey),
 );
 
 // --------------------------------------------------
 // Build authorization filter
 // --------------------------------------------------
 
-function buildAuthorizationFilter(
-  userContext: UserContext
-): string {
+function buildAuthorizationFilter(userContext: UserContext): string {
   if (!userContext.userId?.trim()) {
     throw new Error("User ID is required.");
   }
@@ -51,19 +48,13 @@ function buildAuthorizationFilter(
     throw new Error("User access groups must be an array.");
   }
 
-  const businessUnit = escapeODataValue(
-    userContext.businessUnit
-  );
+  const businessUnit = escapeODataValue(userContext.businessUnit);
 
-  const accessConditions: string[] = [
-    "accessLevel eq 'public'",
-  ];
+  const accessConditions: string[] = ["accessLevel eq 'public'"];
 
   // Internal documents are available to employees.
   if (userContext.isEmployee) {
-    accessConditions.push(
-      "accessLevel eq 'internal'"
-    );
+    accessConditions.push("accessLevel eq 'internal'");
   }
 
   // Confidential and restricted documents require
@@ -73,38 +64,47 @@ function buildAuthorizationFilter(
       userContext.accessGroups
         .filter((group) => typeof group === "string")
         .map((group) => group.trim())
-        .filter(Boolean)
+        .filter(Boolean),
     ),
   ];
 
   if (groups.length > 0) {
     const groupConditions = groups
-      .map(
-        (group) =>
-          `g eq '${escapeODataValue(group)}'`
-      )
+      .map((group) => `g eq '${escapeODataValue(group)}'`)
       .join(" or ");
 
-    const groupFilter =
-      `accessGroups/any(g: ${groupConditions})`;
+    const groupFilter = `accessGroups/any(g: ${groupConditions})`;
 
-    accessConditions.push(
-      `(accessLevel eq 'confidential' and ${groupFilter})`
-    );
+    accessConditions.push(`(accessLevel eq 'confidential' and ${groupFilter})`);
 
-    accessConditions.push(
-      `(accessLevel eq 'restricted' and ${groupFilter})`
-    );
+    accessConditions.push(`(accessLevel eq 'restricted' and ${groupFilter})`);
   }
 
-  const permissionFilter =
-    `(${accessConditions.join(" or ")})`;
+  const permissionFilter = `(${accessConditions.join(" or ")})`;
 
   // Business-unit scope is enforced independently
   // of the document's access level.
-  return (
-    `businessUnit eq '${businessUnit}' and ${permissionFilter}`
-  );
+  return `businessUnit eq '${businessUnit}' and ${permissionFilter}`;
+}
+
+function deduplicateChunks<T extends { document: { id: string } }>(
+  matches: T[],
+): { uniqueMatches: T[]; duplicatesRemoved: number } {
+  const seen = new Set<string>();
+
+  const uniqueMatches = matches.filter((match) => {
+    if (seen.has(match.document.id)) {
+      return false;
+    }
+
+    seen.add(match.document.id);
+    return true;
+  });
+
+  return {
+    uniqueMatches,
+    duplicatesRemoved: matches.length - uniqueMatches.length,
+  };
 }
 
 export async function searchDocuments(
@@ -136,7 +136,7 @@ export async function searchDocuments(
     top: topK,
     queryType: "semantic",
     semanticSearchOptions: {
-      configurationName: config.sematicConfig
+      configurationName: config.sematicConfig,
     },
     // Only add `filter` when there is one: with exactOptionalPropertyTypes,
     // an optional property can be left out but can't be set to undefined.
@@ -151,12 +151,14 @@ export async function searchDocuments(
       "accessGroups",
     ],
     vectorSearchOptions: {
-      queries: [{
-        kind: "vector",
-        vector: queryEmbedding,
-        fields: ["contentVector"],
-        kNearestNeighborsCount: topK,
-      }],
+      queries: [
+        {
+          kind: "vector",
+          vector: queryEmbedding,
+          fields: ["contentVector"],
+          kNearestNeighborsCount: topK,
+        },
+      ],
     },
   });
 
@@ -167,14 +169,45 @@ export async function searchDocuments(
     matches.push({
       document: result.document,
       score: result.score,
-      rerankScore: result.rerankerScore
+      rerankScore: result.rerankerScore,
     });
   }
 
+  const relevantMatches = matches.filter((match) => {
+    const rerankScore = match.rerankScore;
+
+    return typeof rerankScore === "number" && rerankScore >= MIN_RERANK_SCORE;
+  });
+
   requestLogger.info(
-    { resultCount: matches.length, durationMs: Date.now() - startTime },
-    "[Search] Search completed"
+    {
+      retrievedCount: matches.length,
+      relevantCount: relevantMatches.length,
+      rejectedCount: matches.length - relevantMatches.length,
+      minimumRerankScore: MIN_RERANK_SCORE,
+      durationMs: Date.now() - startTime,
+      results: matches.map((match) => ({
+        documentId: match.document.documentId,
+        rerankScore: match.rerankScore,
+        retained:
+          typeof match.rerankScore === "number" &&
+          match.rerankScore >= MIN_RERANK_SCORE,
+      })),
+    },
+    "[Search] Relevance filtering completed",
   );
 
-  return matches;
+  const { uniqueMatches, duplicatesRemoved } =
+  deduplicateChunks(relevantMatches);
+
+requestLogger.info(
+  {
+    relevantCount: relevantMatches.length,
+    uniqueCount: uniqueMatches.length,
+    duplicatesRemoved,
+  },
+  "[Search] Chunk deduplication completed",
+);
+
+return uniqueMatches;
 }

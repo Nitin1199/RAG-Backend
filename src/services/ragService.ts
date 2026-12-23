@@ -102,7 +102,7 @@ export async function askQuestion(
     const searchResults = await searchDocuments(
       searchQuery,
       userContext,
-      5,
+      8,
       requestId,
     );
 
@@ -129,6 +129,8 @@ export async function askQuestion(
         sources: [],
         usage: undefined,
         model: undefined,
+        durationMs: undefined,
+        truncated: false,
       };
     }
 
@@ -200,6 +202,8 @@ export async function askQuestion(
         sources: [],
         usage: undefined,
         model: undefined,
+        durationMs: undefined,
+        truncated: false,
       };
     }
 
@@ -270,6 +274,8 @@ export async function askQuestion(
       sources,
       usage: llmResponse.usage,
       model: llmResponse.model,
+      durationMs: llmResponse.durationMs,
+      truncated: llmResponse.truncated ?? false,
     };
   } catch (error) {
     requestLogger.error({ err: error }, "[RAG] Question processing failed");
