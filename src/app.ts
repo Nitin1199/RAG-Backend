@@ -5,6 +5,7 @@ import helmet from "helmet";
 import adminRoutes from "./routes/adminRoutes";
 import chatRoutes from "./routes/chatRoutes";
 import conversationRoutes from "./routes/conversationRoutes";
+import meRoutes from "./routes/meRoutes";
 import { adminMiddleware } from "./middleware/adminMiddleware";
 import { auth0Middleware } from "./middleware/authMiddleware";
 import { errorMiddleware } from "./middleware/errorMiddleware";
@@ -47,6 +48,7 @@ app.get("/health", (_req, res) => {
 app.use("/api", auth0Middleware);
 
 app.use("/api/admin", adminMiddleware, adminRoutes);
+app.use("/api/me", meRoutes);
 app.use("/api/chat", chatRoutes);
 app.use("/api/conversations", conversationRoutes);
 

@@ -664,3 +664,26 @@ describe("audit log", () => {
     assert.equal(db.documents.get("auth0|user").isActive, false);
   });
 });
+
+describe("GET /api/me", () => {
+  it("returns only the caller's own authorization attributes", async () => {
+    const { status, body } = await call("GET", "/api/me", { sub: "auth0|admin" });
+
+    assert.equal(status, 200);
+    assert.deepEqual(body.data, {
+      userId: "auth0|admin",
+      businessUnit: "Engineering",
+      isEmployee: true,
+      accessGroups: ["engineering-team"],
+      roles: ["user", "admin"],
+    });
+  });
+
+  it("rejects missing tokens and users who are not active", async () => {
+    assert.equal((await call("GET", "/api/me")).status, 401);
+    assert.equal(
+      (await call("GET", "/api/me", { sub: "auth0|pending" })).status,
+      403,
+    );
+  });
+});

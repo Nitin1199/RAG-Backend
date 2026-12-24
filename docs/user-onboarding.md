@@ -63,6 +63,10 @@ npm run users:backfill              # report only
 npm run users:backfill -- --apply   # write `status`
 ```
 
+## Current user
+
+`GET /api/me` returns the signed-in user's own `userId`, `businessUnit`, `isEmployee`, `accessGroups` and `roles`. The frontend uses it to decide what to show. Pending and deactivated users get the same `403` as on every other route.
+
 ## Admin API
 
 All routes need the access token of an active administrator.
