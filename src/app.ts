@@ -4,7 +4,7 @@ import helmet from "helmet";
 
 import chatRoutes from "./routes/chatRoutes";
 import conversationRoutes from "./routes/conversationRoutes";
-import { mockAuthMiddleware } from "./middleware/authMiddleware";
+import { auth0Middleware } from "./middleware/authMiddleware";
 import { errorMiddleware } from "./middleware/errorMiddleware";
 import { notFoundMiddleware } from "./middleware/notFoundMiddleware";
 import { requestLogger } from "./middleware/requestLogger";
@@ -42,7 +42,7 @@ app.get("/health", (_req, res) => {
 // API routes will be registered here in the next step.
 // Mock authentication for local learning.
 // Apply before protected API routes.
-app.use("/api", mockAuthMiddleware);
+app.use("/api", auth0Middleware);
 
 app.use("/api/chat", chatRoutes);
 app.use("/api/conversations", conversationRoutes);

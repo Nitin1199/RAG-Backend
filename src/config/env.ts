@@ -29,5 +29,8 @@ export const config = {
   cosmosDatabaseId: getRequiredEnv("COSMOS_DATABASE_ID"),
   cosmosConversationsContainer: getRequiredEnv("COSMOS_CONVERSATIONS_CONTAINER"),
   cosmosMessagesContainer: getRequiredEnv("COSMOS_MESSAGES_CONTAINER"),
+  cosmosUsersContainer: getRequiredEnv("COSMOS_USERS_CONTAINER"),
   llmMaxOutputTokens: parseInt(getRequiredEnv("LLM_MAX_OUTPUT_TOKENS"), 10) || 1500,
+  authDomain: getRequiredEnv("AUTH0_DOMAIN"),
+  authAudience: getRequiredEnv("AUTH0_AUDIENCE")
 };

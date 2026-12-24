@@ -74,13 +74,13 @@ const PERMISSIONS_BY_DOCUMENT_ID: Record<
   },
 
   "azure-content-safety": {
-    accessLevel: "public",
+    accessLevel: "confidential",
     accessGroups: ["ai-project"],
   },
 
   "azure-ai-language": {
-    accessLevel: "public",
-    accessGroups: ["engineering-team", "ai-project"],
+    accessLevel: "restricted",
+    accessGroups: ["ai-project"],
   },
 
   // Example:

@@ -130,6 +130,7 @@ export async function searchDocuments(
   // Avoid logging user IDs, group information or the filter itself
   // in production logs.
   requestLogger.debug("[Search] Authorization filter applied");
+  requestLogger.info({ filter }, "Azure AI Search authorization filter")
 
   // 2. Execute vector similarity search.
   const searchResults = await searchClient.search(question, {

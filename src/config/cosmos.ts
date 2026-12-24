@@ -1,3 +1,4 @@
+
 import {
   CosmosClient,
   type Container,
@@ -18,3 +19,6 @@ export const conversationsContainer: Container =
 
 export const messagesContainer: Container =
   cosmosDatabase.container(config.cosmosMessagesContainer);
+
+export const usersContainer: Container =
+  cosmosDatabase.container(config.cosmosUsersContainer);

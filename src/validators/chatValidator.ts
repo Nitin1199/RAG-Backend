@@ -20,8 +20,8 @@ export const chatSchema = z.object({
       .optional(),
   }).strict(),
 
-  params: z.object({}),
-  query: z.object({}),
+  params: z.object({}).strict(),
+  query: z.object({}).strict(),
 });
 
 export const conversationIdSchema = z.object({
