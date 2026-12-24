@@ -1,4 +1,6 @@
 
+export type UserRole = "user" | "admin";
+
 export interface UserProfile {
   id: string;
   userId: string;
@@ -9,6 +11,7 @@ export interface UserProfile {
   businessUnit: string;
   isEmployee: boolean;
   accessGroups: string[];
+  roles: UserRole[];
 
   isActive: boolean;
 

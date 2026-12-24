@@ -22,3 +22,6 @@ export const messagesContainer: Container =
 
 export const usersContainer: Container =
   cosmosDatabase.container(config.cosmosUsersContainer);
+
+export const userAuditLogsContainer: Container =
+  cosmosDatabase.container(config.cosmosUserAuditLogsContainer);

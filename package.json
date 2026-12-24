@@ -4,7 +4,7 @@
   "main": "index.js",
   "type": "module",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --import tsx --test --test-force-exit \"src/tests/**/*.test.ts\"",
     "index:manage": "tsx src/scripts/manageSearchIndex.ts",
     "dev": "tsx watch src/server.ts",
     "build": "tsc",

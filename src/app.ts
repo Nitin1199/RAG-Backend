@@ -2,8 +2,10 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 
+import adminRoutes from "./routes/adminRoutes";
 import chatRoutes from "./routes/chatRoutes";
 import conversationRoutes from "./routes/conversationRoutes";
+import { adminMiddleware } from "./middleware/adminMiddleware";
 import { auth0Middleware } from "./middleware/authMiddleware";
 import { errorMiddleware } from "./middleware/errorMiddleware";
 import { notFoundMiddleware } from "./middleware/notFoundMiddleware";
@@ -19,7 +21,7 @@ app.use(helmet());
 app.use(
   cors({
     origin: process.env.CLIENT_ORIGIN || "http://localhost:5173",
-    methods: ["GET", "POST", "DELETE"],
+    methods: ["GET", "POST", "PATCH", "DELETE"],
     allowedHeaders: ["Content-Type", "Authorization"],
   }),
 );
@@ -44,6 +46,7 @@ app.get("/health", (_req, res) => {
 // Apply before protected API routes.
 app.use("/api", auth0Middleware);
 
+app.use("/api/admin", adminMiddleware, adminRoutes);
 app.use("/api/chat", chatRoutes);
 app.use("/api/conversations", conversationRoutes);
 

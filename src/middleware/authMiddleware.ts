@@ -4,16 +4,17 @@ import {
   createRemoteJWKSet,
   jwtVerify,
   errors,
+  type JWTPayload,
 } from "jose";
 
 import { config } from "../config/env";
 import { resolveUserContext } from "../services/userContextService";
-import type { UserContext } from "../interfaces/userContext";
+import type { AuthenticatedUser } from "../interfaces/userContext";
 
 declare global {
   namespace Express {
     interface Request {
-      user?: UserContext;
+      user?: AuthenticatedUser;
     }
   }
 }
@@ -23,6 +24,26 @@ const issuer = `https://${config.authDomain}/`;
 const jwks = createRemoteJWKSet(
   new URL(".well-known/jwks.json", issuer),
 );
+
+// Auth0 puts custom claims on access tokens only under a namespace, so both
+// the standard claim and `<audience>/<claim>` are read.
+function readClaim(payload: JWTPayload, claim: string): unknown {
+  return payload[claim] ?? payload[`${config.authAudience}/${claim}`];
+}
+
+function readVerifiedIdentity(payload: JWTPayload) {
+  const email = readClaim(payload, "email");
+  const name = readClaim(payload, "name");
+
+  return {
+    email:
+      typeof email === "string" &&
+      readClaim(payload, "email_verified") === true
+        ? email
+        : "",
+    name: typeof name === "string" ? name : "",
+  };
+}
 
 export async function auth0Middleware(
   req: Request,
@@ -72,7 +93,10 @@ export async function auth0Middleware(
       });
     }
 
-    const userContext = await resolveUserContext(payload.sub);
+    const userContext = await resolveUserContext(
+      payload.sub,
+      readVerifiedIdentity(payload),
+    );
 
     if (!userContext) {
       return res.status(403).json({

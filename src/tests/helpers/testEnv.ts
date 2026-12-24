@@ -1,0 +1,31 @@
+// Dummy configuration. Must be imported before anything that loads config/env.
+// dotenv does not override variables that are already set, so the tests never
+// use the real credentials in .env.
+const dummy = "https://test.invalid";
+
+Object.assign(process.env, {
+  NODE_ENV: "production",
+  LOG_LEVEL: "silent",
+  FOUNDRY_ENDPOINT: dummy,
+  FOUNDRY_API_KEY: "test",
+  FOUNDRY_DEPLOYMENT: "test",
+  FOUNDRY_EMBEDDING_DEPLOYMENT: "test",
+  AZURE_SEARCH_ENDPOINT: dummy,
+  AZURE_SEARCH_ADMIN_KEY: "test",
+  AZURE_SEARCH_INDEX: "test",
+  AZURE_SEARCH_SEMANTIC: "test",
+  OPENROUTER_BASE_URL: dummy,
+  OPENROUTER_API_KEY: "test",
+  OPENROUTER_MODEL: "test",
+  LLM_PROVIDER: "openrouter",
+  COSMOS_ENDPOINT: dummy,
+  COSMOS_KEY: Buffer.from("test").toString("base64"),
+  COSMOS_DATABASE_ID: "test",
+  COSMOS_CONVERSATIONS_CONTAINER: "conversations",
+  COSMOS_MESSAGES_CONTAINER: "messages",
+  COSMOS_USERS_CONTAINER: "users",
+  COSMOS_USER_AUDIT_LOGS_CONTAINER: "user-audit-logs",
+  LLM_MAX_OUTPUT_TOKENS: "100",
+  AUTH0_DOMAIN: "test.auth0.invalid",
+  AUTH0_AUDIENCE: "https://rag-api.test",
+});
