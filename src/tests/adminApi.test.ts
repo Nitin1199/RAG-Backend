@@ -687,3 +687,32 @@ describe("GET /api/me", () => {
     );
   });
 });
+
+describe("GET /api/admin/users?status=active", () => {
+  const list = (query: string, sub = "auth0|admin") =>
+    call("GET", `/api/admin/users${query}`, { sub });
+
+  it("lists only active users, including profiles without a status", async () => {
+    db.add(userProfile("auth0|explicit", { status: "ACTIVE" }));
+    db.add(userProfile("auth0|gone", { isActive: false, status: "DEACTIVATED" }));
+
+    const { status, body } = await list("?status=active");
+
+    assert.equal(status, 200);
+    assert.deepEqual(
+      body.data.items.map((user: { userId: string }) => user.userId).sort(),
+      ["auth0|admin", "auth0|explicit", "auth0|user"],
+    );
+  });
+
+  it("rejects a token from another list, and non-administrators", async () => {
+    const first = await list("?status=active&limit=1");
+    const token = encodeURIComponent(first.body.data.continuationToken);
+
+    assert.equal(
+      (await list(`?status=pending&continuationToken=${token}`)).status,
+      400,
+    );
+    assert.equal((await list("?status=active", "auth0|user")).status, 403);
+  });
+});

@@ -71,7 +71,7 @@ npm run users:backfill -- --apply   # write `status`
 
 All routes need the access token of an active administrator.
 
-### List pending or deactivated users
+### List users by status
 
 ```bash
 curl "http://localhost:3000/api/admin/users?status=pending&limit=20" \
@@ -101,13 +101,13 @@ curl "http://localhost:3000/api/admin/users?status=pending&limit=20" \
 
 | Parameter | Meaning |
 | --- | --- |
-| `status` | `pending` or `deactivated`. |
+| `status` | `pending`, `active` or `deactivated`. |
 | `limit` | Page size. Default 20. Values above 100 are reduced to 100. |
 | `continuationToken` | The token from the previous page, used with the same `status`. Omit it for the first page. |
 
 For the next page, send the token back unchanged. Stop only when it is `null`: a page can hold fewer than `limit` users, or none, while more remain. A token that was altered, or comes from the other list, returns `400`.
 
-`status` is `pending` (the default) or `deactivated`. Results are ordered by registration date, not by deactivation date.
+`status` is `pending` (the default), `active` or `deactivated`. Results are ordered by registration date, not by deactivation date.
 
 **Paging is not a snapshot.** Each request reads the data as it is at that moment. A user activated before their page is read does not appear. A user already returned stays in your copy after being activated. A user who registers while you page normally appears on a later page, but may be missed until you list again from the start.
 

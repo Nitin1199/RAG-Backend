@@ -69,6 +69,8 @@ const PENDING =
 // What must be true of a user document for each status change.
 export const STATUS_CONDITIONS = {
   pending: `c.isActive = false AND ${PENDING}`,
+  // Listing only: no status change starts from it.
+  active: "c.isActive = true AND (NOT IS_DEFINED(c.status) OR c.status = 'ACTIVE')",
   // Includes ACTIVE with `isActive: false`, which only a hand edit produces.
   deactivated:
     "c.isActive = false AND (c.status = 'DEACTIVATED' OR c.status = 'ACTIVE' OR " +
@@ -84,7 +86,7 @@ export const STATUS_CONDITIONS = {
 // Bounds how many such answers one API call reads through.
 const MAX_EMPTY_FETCHES = 10;
 
-export type ListedStatus = "pending" | "deactivated";
+export type ListedStatus = "pending" | "active" | "deactivated";
 
 // A continuation token only resumes the query it came from.
 function openListToken(status: ListedStatus, token: string): string {
@@ -99,10 +101,10 @@ function openListToken(status: ListedStatus, token: string): string {
 }
 
 /**
- * One page of pending or deactivated users, oldest registration first.
+ * One page of users with the given status, oldest registration first.
  *
  * The query is cross-partition by necessity: the container is partitioned by
- * `/userId` and these users are spread over all partitions. The JavaScript
+ * `/userId` and the matching users are spread over all partitions. The JavaScript
  * SDK returns continuation tokens for such a query only with
  * `enableQueryControl`. A page can then hold fewer than `limit` users, or none,
  * while more exist; only a null token means the list is finished.

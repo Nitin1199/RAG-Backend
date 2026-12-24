@@ -18,7 +18,10 @@ export const listUsersSchema = z.object({
   params: z.object({}).strict(),
   query: z.object({
     status: z
-      .enum(["pending", "deactivated"], "status must be 'pending' or 'deactivated'.")
+      .enum(
+        ["pending", "active", "deactivated"],
+        "status must be 'pending', 'active' or 'deactivated'.",
+      )
       .default("pending"),
 
     // Non-numeric or < 1 -> 400. Above the maximum -> clamped to the maximum.
