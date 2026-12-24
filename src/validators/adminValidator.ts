@@ -17,7 +17,9 @@ export const listUsersSchema = z.object({
   body: z.object({}).strict(),
   params: z.object({}).strict(),
   query: z.object({
-    status: z.literal("pending", "status must be 'pending'.").default("pending"),
+    status: z
+      .enum(["pending", "deactivated"], "status must be 'pending' or 'deactivated'.")
+      .default("pending"),
 
     // Non-numeric or < 1 -> 400. Above the maximum -> clamped to the maximum.
     limit: z.coerce
@@ -66,3 +68,10 @@ export const activateUserSchema = z.object({
 });
 
 export type ActivateUserBody = z.infer<typeof activateUserSchema>["body"];
+
+// No body fields: `performedBy` comes from the authenticated administrator.
+export const deactivateUserSchema = z.object({
+  body: z.object({}).strict(),
+  params: z.object({ userId }).strict(),
+  query: z.object({}).strict(),
+});

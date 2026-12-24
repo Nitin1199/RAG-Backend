@@ -4,7 +4,7 @@
 
 1. A user signs in with Auth0 and calls any `/api` route.
 2. The API verifies the token and checks the `access:rag` permission.
-3. If there is no profile in the Cosmos `users` container, one is created: inactive, `businessUnit: "Unassigned"`, no access groups, `roles: ["user"]`.
+3. If there is no profile in the Cosmos `users` container, one is created: status `PENDING`, inactive, `businessUnit: "Unassigned"`, no access groups, `roles: ["user"]`.
 4. The request returns `403` until an administrator activates the user.
 5. An administrator lists pending users and activates one, assigning the business unit, employee flag and access groups.
 6. The user's next request succeeds.
@@ -36,20 +36,38 @@ This is done by hand. There is no endpoint for it.
 1. In the Azure portal, open your Cosmos account, then **Data Explorer**.
 2. Open database `rag-learning-db`, container `users`, **Items**.
 3. Select your own document (`id` is your Auth0 subject, such as `auth0|...`).
-4. Set these two fields, keep the others, and select **Update**:
+4. Set these three fields, keep the others, and select **Update**:
 
 ```json
 "roles": ["user", "admin"],
-"isActive": true
+"isActive": true,
+"status": "ACTIVE"
 ```
 
 Make sure `businessUnit` is your real business unit, not `Unassigned`.
 
+## User status
+
+| `status` | Meaning | Allowed change |
+| --- | --- | --- |
+| `PENDING` | Registered, never approved | Activate |
+| `ACTIVE` | Has access | Deactivate (not administrators) |
+| `DEACTIVATED` | Access removed | Reactivate |
+
+Access needs `isActive: true` **and** `status` either `ACTIVE` or missing, so editing one field by hand does not grant it.
+
+Profiles from before this field existed have no `status`. They count as `ACTIVE` if `isActive` is `true`, otherwise `PENDING` if `businessUnit` is `Unassigned`, otherwise `DEACTIVATED`. The API handles them as they are. To store the value:
+
+```bash
+npm run users:backfill              # report only
+npm run users:backfill -- --apply   # write `status`
+```
+
 ## Admin API
 
-Both routes need the access token of an active administrator.
+All routes need the access token of an active administrator.
 
-### List pending users
+### List pending or deactivated users
 
 ```bash
 curl "http://localhost:3000/api/admin/users?status=pending&limit=20" \
@@ -68,6 +86,7 @@ curl "http://localhost:3000/api/admin/users?status=pending&limit=20" \
         "businessUnit": "Unassigned",
         "createdAt": "2026-12-24T10:00:00.000Z",
         "isActive": false,
+        "status": "PENDING",
         "roles": ["user"]
       }
     ],
@@ -78,10 +97,13 @@ curl "http://localhost:3000/api/admin/users?status=pending&limit=20" \
 
 | Parameter | Meaning |
 | --- | --- |
+| `status` | `pending` or `deactivated`. |
 | `limit` | Page size. Default 20. Values above 100 are reduced to 100. |
-| `continuationToken` | The token from the previous page. Omit it for the first page. |
+| `continuationToken` | The token from the previous page, used with the same `status`. Omit it for the first page. |
 
-For the next page, send the token back unchanged. Stop only when it is `null`: a page can hold fewer than `limit` users, or none, while more remain. A token that was altered returns `400`.
+For the next page, send the token back unchanged. Stop only when it is `null`: a page can hold fewer than `limit` users, or none, while more remain. A token that was altered, or comes from the other list, returns `400`.
+
+`status` is `pending` (the default) or `deactivated`. Results are ordered by registration date, not by deactivation date.
 
 **Paging is not a snapshot.** Each request reads the data as it is at that moment. A user activated before their page is read does not appear. A user already returned stays in your copy after being activated. A user who registers while you page normally appears on a later page, but may be missed until you list again from the start.
 
@@ -107,15 +129,69 @@ The response holds the updated profile. `businessUnit` must match the value on y
 | 401 | Missing or invalid token |
 | 403 | Not an active administrator |
 | 404 | No such user |
-| 409 | Already active. This endpoint does not change active users; edit them in Cosmos DB. |
+| 409 | Already active or deactivated, or changed by another request |
+| 503 | An earlier change to this user is not yet audited |
+
+### Deactivate a user
+
+```bash
+curl -X PATCH "http://localhost:3000/api/admin/users/auth0%7Cabc123/deactivate" \
+  -H "Authorization: Bearer $ADMIN_TOKEN"
+```
+
+The request takes no body. The user gets `403` from their next request. Business unit, access groups and roles stay on the profile.
+
+**Administrators cannot be deactivated through the API**, so it can never remove the last one.
+
+To remove an administrator, edit the profile in Data Explorer and set `"isActive": false`, `"status": "DEACTIVATED"` and `"roles": ["user"]`. No audit entry is written.
+
+| Status | Meaning |
+| --- | --- |
+| 200 | Deactivated |
+| 400 | Invalid user ID, or a body or query was sent |
+| 401 | Missing or invalid token |
+| 403 | Not an active administrator, or the target is yourself or another administrator |
+| 404 | No such user |
+| 409 | Already inactive, or changed by another request |
+| 503 | An earlier change to this user is not yet audited |
+
+### Reactivate a user
+
+```bash
+curl -X PATCH "http://localhost:3000/api/admin/users/auth0%7Cabc123/reactivate" \
+  -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"businessUnit":"Engineering","isEmployee":true,"accessGroups":["engineering-team"]}'
+```
+
+The body is the same as for activation: access is assigned again. `roles` is reset to `["user"]`, so grant `admin` again by hand if needed. Find the ID with `?status=deactivated`.
+
+| Status | Meaning |
+| --- | --- |
+| 200 | Reactivated |
+| 400 | Invalid body, user ID or query |
+| 401 | Missing or invalid token |
+| 403 | Not an active administrator |
+| 404 | No such user |
+| 409 | Not deactivated, or changed by another request |
+| 503 | An earlier change to this user is not yet audited |
 
 ## Audit log
 
-Each activation writes one entry to the `user-audit-logs` container: who did it (`performedBy`), to whom (`targetUserId`), and `previousState` and `newState`.
+Each activation, deactivation or reactivation writes one entry to the `user-audit-logs` container: `id`, `targetUserId`, `performedBy`, `action` (`USER_ACTIVATED`, `USER_DEACTIVATED` or `USER_REACTIVATED`), `previousState`, `newState` and `timestamp`. Failed requests are not recorded.
 
-Create the container before starting the API, or startup fails. Use partition key `/targetUserId`. In Data Explorer, open `rag-learning-db` and select **New Container**. To use another name, set `COSMOS_USER_AUDIT_LOGS_CONTAINER`.
+Create the container before starting the API, or startup fails. Use partition key `/targetUserId`. In Data Explorer, open `rag-learning-db` and select **New Container**. Set `COSMOS_USER_AUDIT_LOGS_CONTAINER=user-audit-logs` in `.env`; it is required.
 
-The user update and the audit entry are two separate writes. If the audit write fails, the user is still activated, and the API logs `Audit log write failed after user activation` with the audit ID and request ID. There is no automatic retry beyond the Cosmos SDK's own.
+The two containers cannot be written in one transaction, so the entry is first saved as `pendingAudit` on the user, in the same patch as the change. It is then copied to the audit log and removed.
+
+If the copy fails, the change stays in place, the response is `200` with `auditRecorded: false`, and the API retries at startup and every 5 minutes. Until it succeeds, further status changes to that user return `503`. To block access urgently in that state, set `"isActive": false` in Data Explorer and leave `pendingAudit` in place.
+
+The oldest entries have `createdAt` instead of `timestamp`. To add `timestamp` to them (`createdAt` is kept):
+
+```bash
+npm run users:backfill -- --audit-timestamps           # report only
+npm run users:backfill -- --audit-timestamps --apply
+```
 
 ## Tests
 

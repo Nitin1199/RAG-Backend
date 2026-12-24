@@ -32,14 +32,29 @@ export function userProfile(
   };
 }
 
-// In-memory stand-in for the parts of the users container the app calls.
-// It does not parse Cosmos SQL: the query is assumed to be "isActive = false
-// ORDER BY createdAt", and the patch condition "isActive = false". Its
+// Evaluates the small subset of Cosmos SQL the app uses in WHERE clauses. Not a
+// general parser: comparisons with a missing property follow JavaScript rules.
+function matches(sql: string, doc: any): boolean {
+  const js = sql
+    .replace(/c\.(\w+)\.(\w+)/g, "c.$1?.$2")
+    .replace(/NOT IS_DEFINED\(([^)]+)\)/g, "($1 === undefined)")
+    .replace(/IS_DEFINED\(([^)]+)\)/g, "($1 !== undefined)")
+    .replace(/NOT ARRAY_CONTAINS\(([^,]+), ([^)]+)\)/g, "!($1 ?? []).includes($2)")
+    .replace(/!=/g, "!==")
+    .replace(/ = /g, " === ")
+    .replace(/\bAND\b/g, "&&")
+    .replace(/\bOR\b/g, "||");
+
+  return new Function("c", `return ${js};`)(doc);
+}
+
+// In-memory stand-in for the parts of the users container the app calls. Its
 // continuation token is a simple position, not the SDK's real format.
 export function fakeUsersContainer() {
   const documents = new Map<string, any>();
+  let version = 0;
   const store = (doc: object & { id: string }) => {
-    const saved = { ...structuredClone(doc), _etag: "etag", _rid: "rid" };
+    const saved = { ...structuredClone(doc), _etag: `etag-${++version}`, _rid: "rid" };
     documents.set(saved.id, saved);
     return structuredClone(saved);
   };
@@ -56,14 +71,25 @@ export function fakeUsersContainer() {
   const query = mock.method(
     usersContainer.items,
     "query",
-    (_query: unknown, options: any) => {
+    (spec: any, options: any) => {
+      if (typeof spec === "string") {
+        return {
+          fetchAll: async () => ({
+            resources: structuredClone(
+              [...documents.values()].flatMap((d) => d.pendingAudit ?? []),
+            ),
+          }),
+        };
+      }
+
+      const where = spec.query.split("WHERE")[1].split("ORDER BY")[0];
       let more = true;
 
       return {
         hasMoreResults: () => more,
         fetchNext: async () => {
           const rest = [...documents.values()]
-            .filter((d) => d.isActive === false)
+            .filter((d) => matches(where, d))
             .filter((d) => position(d) > (options.continuationToken ?? ""))
             .sort((a, b) => (position(a) < position(b) ? -1 : 1));
           const resources = rest.slice(0, options.maxItemCount);
@@ -94,17 +120,21 @@ export function fakeUsersContainer() {
 
     return {
       read: async () => ({ resource: structuredClone(find()) }),
-      patch: async (body: any) => {
+      patch: async (body: any, options: any = {}) => {
         const doc = find();
         if (!doc) {
           throw cosmosError(404);
         }
-        if (body.condition && doc.isActive !== false) {
+        const etag = options.accessCondition?.condition;
+        const condition = body.condition?.replace("FROM c WHERE ", "");
+        if ((etag && etag !== doc._etag) || (condition && !matches(condition, doc))) {
           throw cosmosError(412);
         }
-        for (const { path, value } of body.operations) {
-          doc[path.slice(1)] = value;
+        for (const { op, path, value } of body.operations) {
+          if (op === "remove") delete doc[path.slice(1)];
+          else doc[path.slice(1)] = structuredClone(value);
         }
+        doc._etag = `etag-${++version}`;
         return { resource: structuredClone(doc) };
       },
     };

@@ -1,10 +1,12 @@
-import { ErrorResponse } from "@azure/cosmos";
+import { ErrorResponse, type PatchOperation } from "@azure/cosmos";
 
 import { usersContainer } from "../config/cosmos";
+import type { UserAuditLog } from "../interfaces/userAuditLog";
 import type { UserProfile } from "../interfaces/userProfile";
+import { AppError } from "../utils/AppError";
 import { openPageToken, sealPageToken } from "../utils/pageToken";
 
-export type PendingUser = Pick<
+export type ListedUser = Pick<
   UserProfile,
   | "userId"
   | "email"
@@ -12,6 +14,7 @@ export type PendingUser = Pick<
   | "businessUnit"
   | "createdAt"
   | "isActive"
+  | "status"
   | "roles"
 >;
 
@@ -60,30 +63,62 @@ export async function updateUser(user: UserProfile): Promise<UserProfile> {
   return resource as UserProfile;
 }
 
+const PENDING =
+  "(c.status = 'PENDING' OR (NOT IS_DEFINED(c.status) AND c.businessUnit = 'Unassigned'))";
+
+// What must be true of a user document for each status change.
+export const STATUS_CONDITIONS = {
+  pending: `c.isActive = false AND ${PENDING}`,
+  // Includes ACTIVE with `isActive: false`, which only a hand edit produces.
+  deactivated:
+    "c.isActive = false AND (c.status = 'DEACTIVATED' OR c.status = 'ACTIVE' OR " +
+    "(NOT IS_DEFINED(c.status) AND (NOT IS_DEFINED(c.businessUnit) OR c.businessUnit != 'Unassigned')))",
+  // Administrators are excluded, so concurrent requests can never remove the
+  // last one. Older profiles have no `roles` field.
+  deactivatable:
+    "c.isActive = true AND (NOT IS_DEFINED(c.status) OR c.status = 'ACTIVE') AND " +
+    "(NOT IS_DEFINED(c.roles) OR NOT ARRAY_CONTAINS(c.roles, 'admin'))",
+};
+
 // Cosmos may answer a cross-partition request with no items but more to scan.
 // Bounds how many such answers one API call reads through.
 const MAX_EMPTY_FETCHES = 10;
 
+export type ListedStatus = "pending" | "deactivated";
+
+// A continuation token only resumes the query it came from.
+function openListToken(status: ListedStatus, token: string): string {
+  const opened = openPageToken(token);
+  const prefix = `${status}:`;
+
+  if (!opened.startsWith(prefix)) {
+    throw new AppError("Invalid continuation token.", 400);
+  }
+
+  return opened.slice(prefix.length);
+}
+
 /**
- * One page of pending users, oldest first.
+ * One page of pending or deactivated users, oldest registration first.
  *
  * The query is cross-partition by necessity: the container is partitioned by
- * `/userId` and pending users are spread over all partitions. The JavaScript
+ * `/userId` and these users are spread over all partitions. The JavaScript
  * SDK returns continuation tokens for such a query only with
  * `enableQueryControl`. A page can then hold fewer than `limit` users, or none,
  * while more exist; only a null token means the list is finished.
  */
-export async function findPendingUsers(
+export async function findUsersByStatus(
+  status: ListedStatus,
   limit: number,
   continuationToken?: string,
-): Promise<{ users: PendingUser[]; continuationToken: string | null }> {
-  const iterator = usersContainer.items.query<PendingUser>(
+): Promise<{ users: ListedUser[]; continuationToken: string | null }> {
+  const iterator = usersContainer.items.query<ListedUser>(
     {
       query: `
         SELECT c.userId, c.email, c.name, c.businessUnit,
-               c.createdAt, c.isActive, c.roles
+               c.createdAt, c.isActive, c.status, c.roles
         FROM c
-        WHERE c.isActive = false
+        WHERE ${STATUS_CONDITIONS[status]}
         ORDER BY c.createdAt ASC
       `,
     },
@@ -91,7 +126,7 @@ export async function findPendingUsers(
       enableQueryControl: true,
       maxItemCount: limit,
       ...(continuationToken && {
-        continuationToken: openPageToken(continuationToken),
+        continuationToken: openListToken(status, continuationToken),
       }),
     },
   );
@@ -112,36 +147,39 @@ export async function findPendingUsers(
     users: response.resources ?? [],
     continuationToken:
       iterator.hasMoreResults() && response.continuationToken
-        ? sealPageToken(response.continuationToken)
+        ? sealPageToken(`${status}:${response.continuationToken}`)
         : null,
   };
 }
 
-/**
- * Activate an inactive user with a partial update, so `roles` and identity
- * fields are never written. The condition is checked by Cosmos DB, so of two
- * concurrent activations only one succeeds.
- *
- * Returns null if the user is already active.
- */
-export async function activateUser(
-  userId: string,
-  changes: UserActivation,
+// Partial update, so only the given fields are written. The audit entry is saved
+// in the same patch, which makes the change and its record atomic. Returns null
+// if the document changed since it was read or does not meet the condition.
+export async function patchUser(
+  previous: UserProfile,
+  condition: string,
+  changes: Partial<UserProfile>,
+  pendingAudit: UserAuditLog,
 ): Promise<UserProfile | null> {
+  const operations: PatchOperation[] = Object.entries({
+    ...changes,
+    pendingAudit,
+  }).map(([field, value]) => ({ op: "set", path: `/${field}`, value }));
+
   try {
-    const { resource } = await usersContainer.item(userId, userId).patch<UserProfile>({
-      condition: "FROM c WHERE c.isActive = false",
-      operations: [
-        { op: "set", path: "/businessUnit", value: changes.businessUnit },
-        { op: "set", path: "/isEmployee", value: changes.isEmployee },
-        { op: "set", path: "/accessGroups", value: changes.accessGroups },
-        { op: "set", path: "/isActive", value: true },
-        { op: "set", path: "/updatedAt", value: new Date().toISOString() },
-      ],
-    });
+    const { resource } = await usersContainer
+      .item(previous.userId, previous.userId)
+      .patch<UserProfile>(
+        { condition: `FROM c WHERE ${condition}`, operations },
+        {
+          ...(previous._etag && {
+            accessCondition: { type: "IfMatch", condition: previous._etag },
+          }),
+        },
+      );
 
     if (!resource) {
-      throw new Error("Failed to activate user.");
+      throw new Error("Failed to update user.");
     }
 
     return resource;
@@ -152,4 +190,31 @@ export async function activateUser(
 
     throw error;
   }
+}
+
+// Does nothing if the entry was already cleared.
+export async function clearPendingAudit(
+  userId: string,
+  auditId: string,
+): Promise<void> {
+  try {
+    await usersContainer.item(userId, userId).patch({
+      condition: `FROM c WHERE c.pendingAudit.id = '${auditId}'`,
+      operations: [{ op: "remove", path: "/pendingAudit" }],
+    });
+  } catch (error) {
+    if (!(error instanceof ErrorResponse && error.code === 412)) {
+      throw error;
+    }
+  }
+}
+
+export async function findUsersWithPendingAudit(): Promise<UserAuditLog[]> {
+  const { resources } = await usersContainer.items
+    .query<UserAuditLog>(
+      "SELECT VALUE c.pendingAudit FROM c WHERE IS_DEFINED(c.pendingAudit)",
+    )
+    .fetchAll();
+
+  return resources;
 }

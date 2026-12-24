@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "node --import tsx --test --test-force-exit \"src/tests/**/*.test.ts\"",
+    "users:backfill": "tsx src/scripts/backfillUserStatus.ts",
     "index:manage": "tsx src/scripts/manageSearchIndex.ts",
     "dev": "tsx watch src/server.ts",
     "build": "tsc",

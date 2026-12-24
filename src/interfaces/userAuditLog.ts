@@ -1,11 +1,19 @@
-import type { UserProfile } from "./userProfile";
+import type { UserRole, UserStatus } from "./userProfile";
 
-export type UserAuditAction = "USER_ACTIVATED" | "USER_DEACTIVATED";
+export type UserAuditAction =
+  | "USER_ACTIVATED"
+  | "USER_DEACTIVATED"
+  | "USER_REACTIVATED";
 
-export type UserAuditState = Pick<
-  UserProfile,
-  "isActive" | "businessUnit" | "isEmployee" | "accessGroups"
->;
+export interface UserAuditState {
+  isActive: boolean;
+  // Entries written before the status model have no `status` or `roles`.
+  status?: UserStatus;
+  roles?: UserRole[];
+  businessUnit: string;
+  isEmployee: boolean;
+  accessGroups: string[];
+}
 
 export interface UserAuditLog {
   id: string;
@@ -14,5 +22,5 @@ export interface UserAuditLog {
   action: UserAuditAction;
   previousState: UserAuditState;
   newState: UserAuditState;
-  createdAt: string;
+  timestamp: string; // the oldest entries have `createdAt` instead
 }

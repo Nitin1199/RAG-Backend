@@ -2,6 +2,7 @@ import { ErrorResponse } from "@azure/cosmos";
 
 import type { AuthenticatedUser } from "../interfaces/userContext";
 import type { UserProfile } from "../interfaces/userProfile";
+import { userStatus } from "../utils/userStatus";
 import { createUser, findUserById } from "./userRepository";
 
 // Identity claims taken from a verified access token. Never from the request.
@@ -28,6 +29,7 @@ async function provisionUser(
       accessGroups: [],
       roles: ["user"],
       isActive: false,
+      status: "PENDING",
       createdAt: now,
       updatedAt: now,
     });
@@ -54,7 +56,7 @@ export async function resolveUserContext(
     (await provisionUser(auth0UserId, identity));
 
   // Inactive users must not receive an authorization context.
-  if (!userProfile.isActive) {
+  if (userStatus(userProfile) !== "ACTIVE") {
     return null;
   }
 

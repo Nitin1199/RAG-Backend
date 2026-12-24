@@ -98,6 +98,12 @@ const activate = (sub: string, target: string, body: unknown = activation) =>
     body,
   });
 
+const deactivate = (sub: string, target: string, body?: unknown) =>
+  call("PATCH", `/api/admin/users/${encodeURIComponent(target)}/deactivate`, {
+    sub,
+    body,
+  });
+
 // An empty chat body returns 400 only after authentication has succeeded, so
 // no search or LLM call is made.
 const chat = (sub: string) => call("POST", "/api/chat", { sub, body: {} });
@@ -215,6 +221,7 @@ describe("admin activation", () => {
         businessUnit: "Unassigned",
         createdAt: "2026-01-01T00:00:00.000Z",
         isActive: false,
+        status: "PENDING",
         roles: ["user"],
       },
     ]);
@@ -272,6 +279,213 @@ describe("admin activation", () => {
   });
 });
 
+describe("admin deactivation", () => {
+  it("deactivates a user, who then loses access", async () => {
+    assert.equal((await chat("auth0|user")).status, 400);
+
+    const { status, body } = await deactivate("auth0|admin", "auth0|user");
+
+    assert.equal(status, 200);
+    assert.equal(body.data.isActive, false);
+    assert.equal("_etag" in body.data, false);
+    assert.deepEqual(db.documents.get("auth0|user").roles, ["user"]);
+    assert.equal((await chat("auth0|user")).status, 403);
+  });
+
+  it("returns 409 for an inactive user and 404 for a missing one", async () => {
+    assert.equal((await deactivate("auth0|admin", "auth0|pending")).status, 409);
+    assert.equal((await deactivate("auth0|admin", "auth0|nobody")).status, 404);
+    assert.equal(db.auditLogs.length, 0);
+  });
+
+  it("does not let an administrator deactivate themselves", async () => {
+    assert.equal((await deactivate("auth0|admin", "auth0|admin")).status, 403);
+    assert.equal(db.documents.get("auth0|admin").isActive, true);
+    assert.equal(db.auditLogs.length, 0);
+  });
+
+  it("returns 403 to a normal user and 401 without a token", async () => {
+    assert.equal((await deactivate("auth0|user", "auth0|admin")).status, 403);
+    const anonymous = await call(
+      "PATCH",
+      "/api/admin/users/auth0%7Cuser/deactivate",
+    );
+    assert.equal(anonymous.status, 401);
+    assert.equal(db.auditLogs.length, 0);
+  });
+});
+
+describe("administrator protection", () => {
+  const addAdmin = (id: string) =>
+    db.add(userProfile(id, { roles: ["user", "admin"] }));
+
+  it("does not let one administrator deactivate another", async () => {
+    addAdmin("auth0|admin2");
+
+    const { status, body } = await deactivate("auth0|admin", "auth0|admin2");
+
+    assert.equal(status, 403);
+    assert.equal(body.message, "Administrators cannot be deactivated here.");
+    assert.equal(db.documents.get("auth0|admin2").isActive, true);
+    assert.equal(db.auditLogs.length, 0);
+  });
+
+  it("keeps both when two deactivate each other at once", async () => {
+    addAdmin("auth0|admin2");
+
+    const results = await Promise.all([
+      deactivate("auth0|admin", "auth0|admin2"),
+      deactivate("auth0|admin2", "auth0|admin"),
+    ]);
+
+    assert.deepEqual(results.map((r) => r.status), [403, 403]);
+    assert.equal(db.documents.get("auth0|admin").isActive, true);
+    assert.equal(db.documents.get("auth0|admin2").isActive, true);
+  });
+
+  it("can deactivate a profile without roles", async () => {
+    const { roles, ...legacy } = userProfile("auth0|legacy");
+    db.add(legacy);
+
+    assert.equal((await deactivate("auth0|admin", "auth0|legacy")).status, 200);
+  });
+});
+
+describe("deactivated users", () => {
+  it("are not listed as pending and cannot be activated", async () => {
+    await deactivate("auth0|admin", "auth0|user");
+
+    const list = await call("GET", "/api/admin/users", { sub: "auth0|admin" });
+    assert.deepEqual(
+      list.body.data.items.map((u: any) => u.userId),
+      ["auth0|pending"],
+    );
+
+    const { status, body } = await activate("auth0|admin", "auth0|user");
+    assert.equal(status, 409);
+    assert.match(body.message, /not pending/);
+    assert.equal(db.documents.get("auth0|user").isActive, false);
+    assert.equal(db.auditLogs.length, 1); // the deactivation only
+  });
+});
+
+describe("reactivation", () => {
+  const reactivate = (sub: string, target: string) =>
+    call("PATCH", `/api/admin/users/${encodeURIComponent(target)}/reactivate`, {
+      sub,
+      body: activation,
+    });
+
+  it("restores access without restoring the admin role", async () => {
+    db.add(
+      userProfile("auth0|former", {
+        isActive: false,
+        status: "DEACTIVATED",
+        roles: ["user", "admin"],
+      }),
+    );
+
+    const { status, body } = await reactivate("auth0|admin", "auth0|former");
+
+    assert.equal(status, 200);
+    assert.equal(body.data.status, "ACTIVE");
+    assert.deepEqual(body.data.roles, ["user"]);
+    assert.equal(db.auditLogs[0].action, "USER_REACTIVATED");
+    assert.deepEqual(db.auditLogs[0].previousState.roles, ["user", "admin"]);
+    assert.equal((await chat("auth0|former")).status, 400);
+  });
+
+  it("accepts only deactivated users, from administrators", async () => {
+    assert.equal((await reactivate("auth0|admin", "auth0|pending")).status, 409);
+    assert.equal((await reactivate("auth0|admin", "auth0|user")).status, 409);
+    assert.equal((await reactivate("auth0|admin", "auth0|nobody")).status, 404);
+    assert.equal((await reactivate("auth0|user", "auth0|pending")).status, 403);
+    assert.equal(db.auditLogs.length, 0);
+  });
+});
+
+describe("deactivated user list", () => {
+  const list = (query: string) =>
+    call("GET", `/api/admin/users${query}`, { sub: "auth0|admin" });
+  const ids = (body: any) => body.data.items.map((u: any) => u.userId);
+
+  const off = (id: string, day: number, overrides = {}) =>
+    db.add(
+      userProfile(id, {
+        isActive: false,
+        createdAt: `2026-03-0${day}T00:00:00.000Z`,
+        ...overrides,
+      }),
+    );
+
+  it("lists deactivated users only, including older profiles", async () => {
+    off("auth0|legacy", 1); // no status, has a business unit
+    off("auth0|off", 2, { status: "DEACTIVATED" });
+    off("auth0|hand-edited", 3, { status: "ACTIVE" });
+
+    const { status, body } = await list("?status=deactivated");
+
+    assert.equal(status, 200);
+    assert.deepEqual(ids(body), [
+      "auth0|legacy",
+      "auth0|off",
+      "auth0|hand-edited",
+    ]);
+    assert.ok(body.data.items.every((u: any) => u.status === "DEACTIVATED"));
+    assert.deepEqual(ids((await list("?status=pending")).body), ["auth0|pending"]);
+  });
+
+  it("pages, and rejects a token from the other list", async () => {
+    off("auth0|one", 1);
+    off("auth0|two", 2);
+
+    const first = await list("?status=deactivated&limit=1");
+    const token = first.body.data.continuationToken;
+    const second = await list(
+      `?status=deactivated&limit=1&continuationToken=${token}`,
+    );
+
+    assert.deepEqual(ids(second.body), ["auth0|two"]);
+    assert.equal((await list(`?continuationToken=${token}`)).status, 400);
+  });
+});
+
+describe("status model", () => {
+  it("denies access when status and isActive disagree", async () => {
+    db.add(userProfile("auth0|a", { status: "DEACTIVATED" }));
+    db.add(userProfile("auth0|b", { status: "PENDING" }));
+    db.add(userProfile("auth0|c", { isActive: "false" as never }));
+
+    for (const sub of ["auth0|a", "auth0|b", "auth0|c"]) {
+      assert.equal((await chat(sub)).status, 403, sub);
+    }
+  });
+
+  it("blocks another change while an audit entry is unwritten", async () => {
+    db.createAudit.mock.mockImplementation(async () => {
+      throw cosmosError(503);
+    });
+    await activate("auth0|admin", "auth0|pending");
+    const saved = db.documents.get("auth0|pending").pendingAudit;
+
+    const { status } = await deactivate("auth0|admin", "auth0|pending");
+
+    assert.equal(status, 503);
+    assert.equal(db.documents.get("auth0|pending").isActive, true);
+    assert.deepEqual(db.documents.get("auth0|pending").pendingAudit, saved);
+  });
+
+  it("records one entry when two requests deactivate the same user", async () => {
+    const results = await Promise.all([
+      deactivate("auth0|admin", "auth0|user"),
+      deactivate("auth0|admin", "auth0|user"),
+    ]);
+
+    assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
+    assert.equal(db.auditLogs.length, 1);
+  });
+});
+
 describe("pending user pagination", () => {
   const list = (query = "") =>
     call("GET", `/api/admin/users${query}`, { sub: "auth0|admin" });
@@ -283,6 +497,7 @@ describe("pending user pagination", () => {
     for (let i = 1; i <= count; i++) {
       db.add(
         userProfile(`auth0|p${String(i).padStart(3, "0")}`, {
+          businessUnit: "Unassigned",
           isActive: false,
           createdAt: `2026-02-01T00:00:00.${String(i).padStart(3, "0")}Z`,
         }),
@@ -359,20 +574,27 @@ describe("audit log", () => {
     await activate("auth0|admin", "auth0|pending");
 
     assert.equal(db.auditLogs.length, 1);
-    const { id, createdAt, ...entry } = db.auditLogs[0];
+    const { id, timestamp, ...entry } = db.auditLogs[0];
     assert.match(id, /^[0-9a-f-]{36}$/);
-    assert.equal(createdAt, db.documents.get("auth0|pending").updatedAt);
+    assert.equal(timestamp, db.documents.get("auth0|pending").updatedAt);
     assert.deepEqual(entry, {
       targetUserId: "auth0|pending",
       performedBy: "auth0|admin",
       action: "USER_ACTIVATED",
       previousState: {
         isActive: false,
+        status: "PENDING",
+        roles: ["user"],
         businessUnit: "Unassigned",
         isEmployee: false,
         accessGroups: [],
       },
-      newState: { isActive: true, ...activation },
+      newState: {
+        isActive: true,
+        status: "ACTIVE",
+        roles: ["user"],
+        ...activation,
+      },
     });
   });
 
@@ -384,12 +606,61 @@ describe("audit log", () => {
     assert.equal(db.auditLogs.length, 0);
   });
 
-  it("still reports the activation if the audit write fails", async () => {
+  it("records who deactivated a user, with the state before and after", async () => {
+    const { status, body } = await deactivate("auth0|admin", "auth0|user");
+
+    assert.equal(status, 200);
+    assert.equal(body.data.auditRecorded, true);
+    assert.equal(db.auditLogs.length, 1);
+    const { id, timestamp, ...entry } = db.auditLogs[0];
+    assert.match(id, /^[0-9a-f-]{36}$/);
+    assert.equal(timestamp, db.documents.get("auth0|user").updatedAt);
+    const access = {
+      businessUnit: "Engineering",
+      isEmployee: true,
+      accessGroups: ["engineering-team"],
+    };
+    assert.deepEqual(entry, {
+      targetUserId: "auth0|user",
+      performedBy: "auth0|admin",
+      action: "USER_DEACTIVATED",
+      previousState: { isActive: true, status: "ACTIVE", roles: ["user"], ...access },
+      newState: {
+        isActive: false,
+        status: "DEACTIVATED",
+        roles: ["user"],
+        ...access,
+      },
+    });
+  });
+
+  it("rejects performedBy in the request body", async () => {
+    const forged = { performedBy: "auth0|someone-else" };
+
+    const on = await activate("auth0|admin", "auth0|pending", {
+      ...activation,
+      ...forged,
+    });
+    const off = await deactivate("auth0|admin", "auth0|user", forged);
+
+    assert.equal(on.status, 400);
+    assert.equal(off.status, 400);
+    assert.equal(db.auditLogs.length, 0);
+  });
+
+  it("reports a failed audit write without undoing the change", async () => {
     db.createAudit.mock.mockImplementation(async () => {
       throw cosmosError(503);
     });
 
-    assert.equal((await activate("auth0|admin", "auth0|pending")).status, 200);
+    const on = await activate("auth0|admin", "auth0|pending");
+    const off = await deactivate("auth0|admin", "auth0|user");
+
+    for (const { status, body } of [on, off]) {
+      assert.equal(status, 200);
+      assert.equal(body.data.auditRecorded, false);
+    }
     assert.equal(db.documents.get("auth0|pending").isActive, true);
+    assert.equal(db.documents.get("auth0|user").isActive, false);
   });
 });
