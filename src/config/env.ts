@@ -33,6 +33,8 @@ export const config = {
   cosmosUserAuditLogsContainer: getRequiredEnv("COSMOS_USER_AUDIT_LOGS_CONTAINER"),
   cosmosAccessCatalogContainer: getRequiredEnv("COSMOS_ACCESS_CATALOG_CONTAINER"),
   cosmosKnowledgeDocumentsContainer: getRequiredEnv("COSMOS_KNOWLEDGE_DOCUMENTS_CONTAINER"),
+  azureStorageConnectionString: getRequiredEnv("AZURE_STORAGE_CONNECTION_STRING"),
+  azureStorageContainerName: getRequiredEnv("AZURE_STORAGE_CONTAINER_NAME"),
   llmMaxOutputTokens: parseInt(getRequiredEnv("LLM_MAX_OUTPUT_TOKENS"), 10) || 1500,
   authDomain: getRequiredEnv("AUTH0_DOMAIN"),
   authAudience: getRequiredEnv("AUTH0_AUDIENCE")

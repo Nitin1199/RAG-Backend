@@ -113,11 +113,12 @@ flowchart TD
 
 ## Prerequisites
 
-- Node.js 20 or later
+- Node.js 22 or later
 - An Azure AI Foundry resource with two deployments:
   - **Phi-4-mini-instruct** (chat)
   - **text-embedding-3-small** (embeddings)
 - An Azure AI Search service and its admin key
+- An Azure Storage account with a private Blob container named `knowledge-documents`
 
 ## Getting started
 
@@ -140,6 +141,9 @@ flowchart TD
    AZURE_SEARCH_INDEX=<your-index-name>
 
    COSMOS_KNOWLEDGE_DOCUMENTS_CONTAINER=knowledge-documents
+
+   AZURE_STORAGE_CONNECTION_STRING=<your-storage-connection-string>
+   AZURE_STORAGE_CONTAINER_NAME=knowledge-documents
    ```
 
    | Variable | Description |
@@ -152,6 +156,8 @@ flowchart TD
    | `AZURE_SEARCH_ADMIN_KEY` | Admin key for the search service. It's needed to create the index and upload documents. |
    | `AZURE_SEARCH_INDEX` | Name of the index. It is created for you in the next step. |
    | `COSMOS_KNOWLEDGE_DOCUMENTS_CONTAINER` | Name of the Cosmos DB container for knowledge documents (partition key `/documentId`). Create it before starting the API. |
+   | `AZURE_STORAGE_CONNECTION_STRING` | Connection string of the Storage account. It contains the account key, so treat it as a secret. |
+   | `AZURE_STORAGE_CONTAINER_NAME` | Name of the private Blob container for uploaded documents (`knowledge-documents`). The app does not create it. |
 
    The app stops with `Missing environment variable: <NAME>` if any of these is missing. `.env` is listed in `.gitignore`, so your keys stay out of git.
 
