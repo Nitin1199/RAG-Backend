@@ -237,6 +237,10 @@ npm run catalog:seed -- --apply   # create the container and entries
 
 This creates the container (partition key `/type`, unique key `/labelKey`) and adds every value found on indexed documents and user profiles. Run it before starting the API, or startup fails.
 
+## Knowledge documents container
+
+The API checks for this container at startup but does not create it, so startup fails if it is missing. Create it in Data Explorer with partition key `/documentId`, then set `COSMOS_KNOWLEDGE_DOCUMENTS_CONTAINER=knowledge-documents` in `.env`; it is required. Nothing reads or writes its items yet.
+
 ## Audit log
 
 Each activation, deactivation, reactivation or access change writes one entry to the `user-audit-logs` container: `id`, `targetUserId`, `performedBy`, `action` (`USER_ACTIVATED`, `USER_DEACTIVATED`, `USER_REACTIVATED` or `USER_ACCESS_UPDATED`), `previousState`, `newState` and `timestamp`. Failed requests are not recorded.

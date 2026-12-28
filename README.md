@@ -138,6 +138,8 @@ flowchart TD
    AZURE_SEARCH_ENDPOINT=https://<your-search-service>.search.windows.net
    AZURE_SEARCH_ADMIN_KEY=<your-search-admin-key>
    AZURE_SEARCH_INDEX=<your-index-name>
+
+   COSMOS_KNOWLEDGE_DOCUMENTS_CONTAINER=knowledge-documents
    ```
 
    | Variable | Description |
@@ -149,6 +151,7 @@ flowchart TD
    | `AZURE_SEARCH_ENDPOINT` | URL of your Azure AI Search service. |
    | `AZURE_SEARCH_ADMIN_KEY` | Admin key for the search service. It's needed to create the index and upload documents. |
    | `AZURE_SEARCH_INDEX` | Name of the index. It is created for you in the next step. |
+   | `COSMOS_KNOWLEDGE_DOCUMENTS_CONTAINER` | Name of the Cosmos DB container for knowledge documents (partition key `/documentId`). Create it before starting the API. |
 
    The app stops with `Missing environment variable: <NAME>` if any of these is missing. `.env` is listed in `.gitignore`, so your keys stay out of git.
 
