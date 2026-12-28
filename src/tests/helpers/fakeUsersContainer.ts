@@ -190,6 +190,12 @@ export function fakeKnowledgeDocumentsContainer() {
 
     return {
       read: async () => ({ resource: structuredClone(find()) }),
+      replace: async (next: any, options: any) => {
+        if (options.accessCondition.condition !== find()._etag) {
+          throw cosmosError(412);
+        }
+        return { resource: add(next) };
+      },
       patch: async (body: any, options: any) => {
         const doc = find();
         if (options.accessCondition.condition !== doc._etag) {

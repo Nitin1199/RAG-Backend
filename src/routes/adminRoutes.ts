@@ -13,8 +13,12 @@ import {
   updateUserAccessController,
 } from "../controllers/adminController";
 import {
+  deleteKnowledgeDocumentController,
+  getKnowledgeDocumentController,
   listKnowledgeDocumentsController,
+  reindexKnowledgeDocumentController,
   uploadKnowledgeDocumentController,
+  uploadKnowledgeDocumentVersionController,
 } from "../controllers/knowledgeDocumentController";
 import { documentUploadMiddleware } from "../middleware/uploadMiddleware";
 import { validateRequest } from "../middleware/validateMiddleware";
@@ -29,6 +33,7 @@ import {
   updateCatalogEntrySchema,
 } from "../validators/adminValidator";
 import {
+  knowledgeDocumentIdSchema,
   listKnowledgeDocumentsSchema,
   uploadKnowledgeDocumentSchema,
 } from "../validators/knowledgeDocumentValidator";
@@ -105,6 +110,31 @@ router.post(
   documentUploadMiddleware,
   validateRequest(uploadKnowledgeDocumentSchema),
   uploadKnowledgeDocumentController,
+);
+
+router.get(
+  "/knowledge-documents/:documentId",
+  validateRequest(knowledgeDocumentIdSchema),
+  getKnowledgeDocumentController,
+);
+
+router.post(
+  "/knowledge-documents/:documentId/reindex",
+  validateRequest(knowledgeDocumentIdSchema),
+  reindexKnowledgeDocumentController,
+);
+
+router.post(
+  "/knowledge-documents/:documentId/versions",
+  documentUploadMiddleware,
+  validateRequest(knowledgeDocumentIdSchema),
+  uploadKnowledgeDocumentVersionController,
+);
+
+router.delete(
+  "/knowledge-documents/:documentId",
+  validateRequest(knowledgeDocumentIdSchema),
+  deleteKnowledgeDocumentController,
 );
 
 export default router;

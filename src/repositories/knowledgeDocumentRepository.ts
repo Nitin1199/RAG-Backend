@@ -38,7 +38,8 @@ export type KnowledgeDocumentStatusChange =
   | { status: "PENDING" }
   | { status: "PROCESSING" }
   | { status: "INDEXED"; chunkCount: number }
-  | { status: "FAILED"; errorMessage: string }
+  // `chunkCount` is given when the index was cleared.
+  | { status: "FAILED"; errorMessage: string; chunkCount?: number }
   | { status: "DELETING" }
   | { status: "DELETED" };
 
@@ -134,6 +135,8 @@ export async function listKnowledgeDocuments(
 
   filter("c.businessUnit = @businessUnit", "@businessUnit", businessUnit);
   filter("c.status = @status", "@status", status);
+  // Deleted documents are listed only when asked for.
+  if (!status) conditions.push('c.status != "DELETED"');
   filter("c.accessLevel = @accessLevel", "@accessLevel", accessLevel);
   filter(
     "(CONTAINS(c.title, @search, true) OR CONTAINS(c.originalFileName, @search, true))",
@@ -262,6 +265,7 @@ export async function updateKnowledgeDocumentStatus(
     case "PROCESSING":
       operations.push(
         set("processingStartedAt", now),
+        set("indexingStartedAt", now),
         set("attemptCount", previous.attemptCount + 1),
       );
       break;
@@ -269,10 +273,17 @@ export async function updateKnowledgeDocumentStatus(
       operations.push(
         set("chunkCount", change.chunkCount),
         set("indexedAt", now),
+        set("indexedVersion", previous.version),
       );
       break;
     case "FAILED":
-      operations.push(set("errorMessage", change.errorMessage));
+      operations.push(
+        set("errorMessage", change.errorMessage),
+        set("failedAt", now),
+      );
+      if (change.chunkCount !== undefined) {
+        operations.push(set("chunkCount", change.chunkCount));
+      }
       break;
     case "DELETING":
       operations.push(set("deletedBy", updatedBy));
@@ -303,6 +314,8 @@ export async function updateKnowledgeDocumentStatus(
 export async function renewKnowledgeDocumentClaim(
   previous: KnowledgeDocument,
   updatedBy: string,
+  // Records that the chunks in the index are about to be replaced.
+  { clearIndex = false }: { clearIndex?: boolean } = {},
 ): Promise<KnowledgeDocument | null> {
   if (previous.status !== "PROCESSING") {
     throw new AppError("Only a document being processed has a claim.", 409);
@@ -310,11 +323,103 @@ export async function renewKnowledgeDocumentClaim(
 
   const now = new Date().toISOString();
 
-  return patchDocument(previous, [
+  const operations: PatchOperation[] = [
     set("processingStartedAt", now),
     set("updatedBy", updatedBy),
     set("updatedAt", now),
-  ]);
+  ];
+
+  if (clearIndex) {
+    operations.push(set("chunkCount", 0));
+    if (previous.indexedVersion !== undefined) {
+      operations.push({ op: "remove", path: "/indexedVersion" });
+    }
+  }
+
+  return patchDocument(previous, operations);
+}
+
+// The fields a new version replaces.
+export type KnowledgeDocumentNewVersion = Pick<
+  KnowledgeDocument,
+  | "version"
+  | "originalFileName"
+  | "blobName"
+  | "contentType"
+  | "fileSizeBytes"
+  | "contentHash"
+  | "uploadedBy"
+  | "versionUploadedAt"
+  | "previousVersions"
+>;
+
+// Puts a finished document back to PENDING, with a new file if one is given.
+// Writes the whole record, as a patch allows too few operations. Returns null if
+// it changed since it was read.
+export async function requeueKnowledgeDocument(
+  previous: KnowledgeDocument,
+  updatedBy: string,
+  newVersion?: KnowledgeDocumentNewVersion,
+): Promise<KnowledgeDocument | null> {
+  if (previous.status !== "INDEXED" && previous.status !== "FAILED") {
+    throw new AppError(
+      `A ${previous.status} document cannot be processed again.`,
+      409,
+    );
+  }
+
+  if (!previous._etag) {
+    throw new Error("Knowledge document has no ETag.");
+  }
+
+  const {
+    _etag,
+    errorMessage: _error,
+    failedAt: _failed,
+    indexedAt: _indexed,
+    indexingStartedAt: _started,
+    processingStartedAt: _claimed,
+    queuedAt: _queued,
+    ...kept
+  } = previous;
+
+  const now = new Date().toISOString();
+  const next: KnowledgeDocument = {
+    ...kept,
+    // Records indexed before this field existed.
+    ...(previous.status === "INDEXED" && {
+      indexedVersion: previous.indexedVersion ?? previous.version,
+    }),
+    // A new version is queued when it is uploaded.
+    ...(newVersion ?? { queuedAt: now }),
+    status: "PENDING",
+    attemptCount: 0,
+    updatedBy,
+    updatedAt: now,
+  };
+
+  try {
+    const { resource } = await knowledgeDocumentsContainer
+      .item(previous.documentId, previous.documentId)
+      .replace<KnowledgeDocument>(next, {
+        accessCondition: { type: "IfMatch", condition: _etag },
+      });
+
+    if (!resource) {
+      throw new Error("Failed to update knowledge document.");
+    }
+
+    return resource;
+  } catch (error) {
+    if (
+      error instanceof ErrorResponse &&
+      (error.code === 412 || error.code === 404)
+    ) {
+      return null;
+    }
+
+    throw error;
+  }
 }
 
 // Pending documents, and processing ones whose claim is older than

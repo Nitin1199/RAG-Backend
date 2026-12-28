@@ -1,6 +1,14 @@
 import type { Request, Response } from "express";
 
-import { listDocuments } from "../services/knowledgeDocumentListService";
+import {
+  deleteDocument,
+  reindexDocument,
+  uploadDocumentVersion,
+} from "../services/knowledgeDocumentActionService";
+import {
+  getDocument,
+  listDocuments,
+} from "../services/knowledgeDocumentListService";
 import { uploadKnowledgeDocument } from "../services/knowledgeDocumentUploadService";
 import { AppError } from "../utils/AppError";
 import { asyncHandler } from "../utils/asyncHandler";
@@ -50,5 +58,76 @@ export const listKnowledgeDocumentsController = asyncHandler(
       success: true,
       data: page,
     });
+  },
+);
+
+// The validator has checked the ID.
+type DocumentParams = { documentId: string };
+
+export const getKnowledgeDocumentController = asyncHandler(
+  async (req: Request<DocumentParams>, res: Response) => {
+    const document = await getDocument(req.params.documentId);
+
+    return res.status(200).json({ success: true, data: document });
+  },
+);
+
+export const reindexKnowledgeDocumentController = asyncHandler(
+  async (req: Request<DocumentParams>, res: Response) => {
+    // adminMiddleware guarantees an authenticated administrator.
+    await reindexDocument(req.params.documentId, req.user!.userId);
+
+    logger
+      .child({ requestId: req.id })
+      .info({ documentId: req.params.documentId }, "Reindex requested");
+
+    return res.status(202).json({
+      success: true,
+      data: await getDocument(req.params.documentId),
+    });
+  },
+);
+
+export const uploadKnowledgeDocumentVersionController = asyncHandler(
+  async (req: Request<DocumentParams>, res: Response) => {
+    if (!req.file) {
+      throw new AppError("A file is required.", 400);
+    }
+
+    await uploadDocumentVersion(
+      req.params.documentId,
+      {
+        originalFileName: req.file.originalname,
+        contentType: req.file.mimetype,
+        content: req.file.buffer,
+      },
+      req.user!.userId,
+      String(req.id),
+    );
+
+    logger
+      .child({ requestId: req.id })
+      .info({ documentId: req.params.documentId }, "New version uploaded");
+
+    return res.status(202).json({
+      success: true,
+      data: await getDocument(req.params.documentId),
+    });
+  },
+);
+
+export const deleteKnowledgeDocumentController = asyncHandler(
+  async (req: Request<DocumentParams>, res: Response) => {
+    await deleteDocument(
+      req.params.documentId,
+      req.user!.userId,
+      String(req.id),
+    );
+
+    logger
+      .child({ requestId: req.id })
+      .info({ documentId: req.params.documentId }, "Document deleted");
+
+    return res.status(204).end();
   },
 );

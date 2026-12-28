@@ -192,9 +192,9 @@ function claimedRun(claimed: KnowledgeDocument, signal?: AbortSignal) {
     throw new ClaimLostError(current);
   }
 
-  async function renew() {
+  async function renew(options?: { clearIndex: boolean }) {
     await write((document) =>
-      renewKnowledgeDocumentClaim(document, PROCESSING_ACTOR),
+      renewKnowledgeDocumentClaim(document, PROCESSING_ACTOR, options),
     );
     renewedAt = Date.now();
   }
@@ -207,7 +207,8 @@ function claimedRun(claimed: KnowledgeDocument, signal?: AbortSignal) {
       if (signal?.aborted) throw new ShutdownError();
       if (Date.now() - renewedAt >= renewAfterMs) await renew();
     } else if (next === "indexing") {
-      await renew();
+      // From here the chunks of an earlier run are gone or going.
+      await renew({ clearIndex: true });
       stage = "Indexing";
     } else {
       try {
@@ -246,17 +247,30 @@ function claimedRun(claimed: KnowledgeDocument, signal?: AbortSignal) {
       // Cleanup is only safe while the claim is held.
       await renew();
 
-      const cleaned = await removeChunks(documentId, chunkIds);
-      const errorMessage =
-        failureMessage(error, stage) +
-        (cleaned
-          ? ""
-          : " Search cleanup also failed: chunks may still be searchable.");
+      // Still set only if the index has not been touched since it was built.
+      const kept = current.indexedVersion;
+      const cleaned =
+        kept !== undefined || (await removeChunks(documentId, chunkIds));
+      let note = "";
+
+      if (kept === current.version) {
+        note = " The earlier index is still searchable.";
+      } else if (kept !== undefined) {
+        note = ` Version ${kept} is still searchable.`;
+      } else if (!cleaned) {
+        note = " Search cleanup also failed: chunks may still be searchable.";
+      }
+
+      const errorMessage = failureMessage(error, stage) + note;
 
       await write((document) =>
         updateKnowledgeDocumentStatus(
           document,
-          { status: "FAILED", errorMessage },
+          {
+            status: "FAILED",
+            errorMessage,
+            ...(kept === undefined && cleaned && { chunkCount: 0 }),
+          },
           PROCESSING_ACTOR,
         ),
       );

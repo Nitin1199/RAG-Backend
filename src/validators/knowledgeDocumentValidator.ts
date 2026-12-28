@@ -106,3 +106,11 @@ export const listKnowledgeDocumentsSchema = z.object({
 export type ListKnowledgeDocumentsQuery = z.infer<
   typeof listKnowledgeDocumentsSchema
 >["query"];
+
+// For the routes that act on one document. None takes a body field: a new
+// version sends only its file.
+export const knowledgeDocumentIdSchema = z.object({
+  body: z.object({}).strict(),
+  params: z.object({ documentId: z.uuid("Invalid document ID.") }).strict(),
+  query: z.object({}).strict(),
+});

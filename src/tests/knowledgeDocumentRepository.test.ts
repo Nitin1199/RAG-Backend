@@ -300,7 +300,10 @@ describe("listing", () => {
       continuationToken: null,
     });
     const [spec, options] = argumentsOf(query);
-    assert.equal(spec.query, "SELECT * FROM c  ORDER BY c.createdAt DESC");
+    assert.equal(
+      spec.query,
+      'SELECT * FROM c WHERE c.status != "DELETED" ORDER BY c.createdAt DESC',
+    );
     assert.deepEqual(spec.parameters, []);
     assert.deepEqual(options, { enableQueryControl: true, maxItemCount: 20 });
   });
