@@ -2,10 +2,15 @@
 import app from "./app";
 import { initializeCosmos } from "./config/initializeCosmos";
 import { retryPendingAudits } from "./services/auditService";
+import {
+  startKnowledgeDocumentWorker,
+  stopKnowledgeDocumentWorker,
+} from "./workers/knowledgeDocumentWorker";
 import { logger } from "./utils/logger";
 
 const PORT = Number(process.env.PORT) || 3000;
 const AUDIT_RETRY_INTERVAL_MS = 5 * 60 * 1000;
+const SHUTDOWN_TIMEOUT_MS = 30 * 1000;
 
 async function startServer() {
   try {
@@ -16,6 +21,8 @@ async function startServer() {
 
     const server = app.listen(PORT, () => {
       logger.info({ port: PORT }, "Server started");
+      // Not if a shutdown signal arrived while starting.
+      if (!shuttingDown) startKnowledgeDocumentWorker();
     });
     return server;
   } catch (error) {
@@ -24,19 +31,32 @@ async function startServer() {
   }
 }
 
+let shuttingDown = false;
 const serverPromise = startServer();
 
 // Graceful shutdown
-function shutdown(signal: string) {
+async function shutdown(signal: string) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+
   logger.info({ signal }, "Shutdown signal received, closing server");
 
-  serverPromise.then((server) => {
-    server.close(() => {
-      logger.info("HTTP server closed");
-      process.exit(0);
-    });
-  });
+  // A document still being processed is recovered as stale after a restart.
+  setTimeout(() => {
+    logger.warn("Shutdown timed out, exiting");
+    process.exit(1);
+  }, SHUTDOWN_TIMEOUT_MS).unref();
+
+  const server = await serverPromise;
+
+  await Promise.all([
+    stopKnowledgeDocumentWorker(),
+    new Promise<void>((resolve) => server.close(() => resolve())),
+  ]);
+
+  logger.info("HTTP server and document worker stopped");
+  process.exit(0);
 }
 
-process.on("SIGTERM", () => shutdown("SIGTERM"));
-process.on("SIGINT", () => shutdown("SIGINT"));
+process.on("SIGTERM", () => void shutdown("SIGTERM"));
+process.on("SIGINT", () => void shutdown("SIGINT"));

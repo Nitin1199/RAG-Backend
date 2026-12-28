@@ -19,6 +19,15 @@ export class IngestionCleanupError extends Error {
   override name = "IngestionCleanupError";
 }
 
+export type IngestionStage = "embedding" | "indexing" | "cleanup";
+
+export interface IngestOptions {
+  // Awaited before each embedding, before the index is first changed, and
+  // before a failed upload is cleaned up. Throwing stops ingestion there, so a
+  // caller that no longer owns the document leaves the index alone.
+  checkpoint?: (stage: IngestionStage) => Promise<void>;
+}
+
 /**
  * Indexes a document, replacing any chunks it already has. The old chunks are
  * removed before the new ones are uploaded, so old and new content are never
@@ -33,6 +42,7 @@ export async function ingestDocument(
   businessUnit: string,
   accessLevel: string,
   accessGroups: string[],
+  { checkpoint }: IngestOptions = {},
 ) {
   logger.info({ documentId, title }, "Starting ingestion");
 
@@ -58,6 +68,7 @@ export async function ingestDocument(
   const documents = [];
 
   for (const chunk of chunks) {
+    await checkpoint?.("embedding");
     logger.debug({ chunkId: chunk.id }, "Generating embedding");
 
     const embedding = await generateEmbedding(chunk.content);
@@ -74,6 +85,8 @@ export async function ingestDocument(
     });
   }
 
+  await checkpoint?.("indexing");
+
   // 3. Remove the previous version, which may have had more chunks.
   await deleteDocumentChunks(documentId);
 
@@ -85,6 +98,8 @@ export async function ingestDocument(
       { documentId, err: error },
       "Indexing failed, removing uploaded chunks",
     );
+
+    await checkpoint?.("cleanup");
 
     try {
       await deleteDocumentChunks(documentId, {

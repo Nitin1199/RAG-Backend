@@ -10,6 +10,7 @@ import {
   findCatalogEntry,
   replaceCatalogEntry,
 } from "../repositories/accessCatalogRepository";
+import { countKnowledgeDocumentsWith } from "../repositories/knowledgeDocumentRepository";
 import { AppError } from "../utils/AppError";
 import { countActiveUsersWith } from "./userRepository";
 import { countIndexedChunksWith } from "./vectorSearchService";
@@ -249,15 +250,17 @@ export async function updateEntry(
 export async function deleteEntry(type: CatalogType, id: string) {
   const entry = await requireEntry(type, id);
 
-  const [users, chunks] = await Promise.all([
+  const [users, documents, chunks] = await Promise.all([
     countActiveUsersWith(type, id),
+    countKnowledgeDocumentsWith(type, id),
     countIndexedChunksWith(type, id),
   ]);
 
-  if (users > 0 || chunks > 0) {
+  if (users > 0 || documents > 0 || chunks > 0) {
     throw new AppError(
-      `"${entry.label}" is in use by ${users} active user(s) and ` +
-        `${chunks} indexed chunk(s). Deactivate it instead.`,
+      `"${entry.label}" is in use by ${users} active user(s), ` +
+        `${documents} knowledge document(s) and ${chunks} indexed chunk(s). ` +
+        `Deactivate it instead.`,
       409,
     );
   }

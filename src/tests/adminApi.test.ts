@@ -876,7 +876,7 @@ describe("access catalog", () => {
     ]) {
       const { status, body } = await asAdmin("DELETE", path);
       assert.equal(status, 409, path);
-      assert.match(body.message, /2 active user\(s\) and 0 indexed/);
+      assert.match(body.message, /2 active user\(s\), 0 knowledge document\(s\) and 0 indexed/);
     }
   });
 
@@ -888,6 +888,52 @@ describe("access catalog", () => {
     assert.equal(status, 409);
     assert.match(body.message, /3 indexed chunk/);
     assert.ok(db.catalog.get("accessGroup", "other"));
+  });
+
+  const referencing = (status: string) => ({
+    documentId: "doc-1",
+    status,
+    businessUnit: "unit",
+    accessGroups: ["other"],
+    createdAt: "2026-01-01T00:00:00.000Z",
+  });
+
+  for (const status of [
+    "PENDING",
+    "PROCESSING",
+    "INDEXED",
+    "FAILED",
+    "DELETING",
+  ]) {
+    it(`refuses to delete values used by a ${status} document`, async () => {
+      stubChunkCount(0);
+      db.catalog.add(catalogEntry("businessUnit", "unit"));
+      db.knowledgeDocuments.add(referencing(status));
+
+      for (const path of ["/catalog/business-units/unit", `${groups}/other`]) {
+        const { status: code, body } = await asAdmin("DELETE", path);
+        assert.equal(code, 409, path);
+        assert.match(body.message, /1 knowledge document\(s\)/);
+      }
+
+      assert.ok(db.catalog.get("businessUnit", "unit"));
+      assert.ok(db.catalog.get("accessGroup", "other"));
+    });
+  }
+
+  it("ignores deleted documents and documents using other values", async () => {
+    stubChunkCount(0);
+    db.catalog.add(catalogEntry("businessUnit", "unit"));
+    db.knowledgeDocuments.add(referencing("DELETED"));
+    db.knowledgeDocuments.add({
+      ...referencing("INDEXED"),
+      documentId: "doc-2",
+      businessUnit: "Engineering",
+      accessGroups: ["engineering-team"],
+    });
+
+    assert.equal(await remove("/catalog/business-units/unit"), 204);
+    assert.equal(await remove(`${groups}/other`), 204);
   });
 });
 

@@ -5,6 +5,7 @@ import { ErrorResponse } from "@azure/cosmos";
 
 import {
   accessCatalogContainer,
+  knowledgeDocumentsContainer,
   userAuditLogsContainer,
   usersContainer,
 } from "../../config/cosmos";
@@ -139,6 +140,84 @@ function matches(sql: string, doc: any): boolean {
   return new Function("c", `return ${js};`)(doc);
 }
 
+// The knowledge documents container: point operations with ETag checks, and the
+// two queries that filter by status.
+export function fakeKnowledgeDocumentsContainer() {
+  const documents = new Map<string, any>();
+  let version = 0;
+  const add = (doc: any) => {
+    const saved = {
+      ...structuredClone(doc),
+      id: doc.documentId,
+      _etag: `document-${++version}`,
+    };
+    documents.set(saved.id, saved);
+    return structuredClone(saved);
+  };
+
+  const query = mock.method(
+    knowledgeDocumentsContainer.items,
+    "query",
+    (spec: any) => {
+      let where = spec.query.split("WHERE ")[1].split(" ORDER BY")[0];
+      let limit = Infinity;
+      for (const { name, value } of spec.parameters) {
+        if (name === "@limit") limit = value;
+        where = where.replaceAll(name, JSON.stringify(value));
+      }
+      const found = [...documents.values()]
+        .filter((d) => matches(where, d))
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+
+      return {
+        fetchAll: async () => ({
+          resources: spec.query.includes("COUNT(1)")
+            ? [found.length]
+            : found
+                .slice(0, limit)
+                .map(({ documentId }) => ({ documentId })),
+        }),
+      };
+    },
+  );
+
+  mock.method(knowledgeDocumentsContainer, "item", (id: string) => {
+    const find = () => {
+      const doc = documents.get(id);
+      if (!doc) throw cosmosError(404);
+      return doc;
+    };
+
+    return {
+      read: async () => ({ resource: structuredClone(find()) }),
+      patch: async (body: any, options: any) => {
+        const doc = find();
+        if (options.accessCondition.condition !== doc._etag) {
+          throw cosmosError(412);
+        }
+        const next = structuredClone(doc);
+        for (const { op, path, value } of body.operations) {
+          const field = path.slice(1);
+          if (op !== "remove") next[field] = structuredClone(value);
+          else if (field in next) delete next[field];
+          // Cosmos DB rejects removing a property that is not there.
+          else throw cosmosError(400);
+        }
+        return { resource: add(next) };
+      },
+    };
+  });
+
+  return {
+    documents,
+    query,
+    add,
+    // Changes a record as another process would, with a new ETag.
+    change: (id: string, changes: object) =>
+      add({ ...documents.get(id), ...changes }),
+  };
+}
+
 // In-memory stand-in for the parts of the users container the app calls. Its
 // continuation token is a simple position, not the SDK's real format.
 export function fakeUsersContainer() {
@@ -243,6 +322,7 @@ export function fakeUsersContainer() {
   });
 
   const catalog = fakeCatalogContainer();
+  const knowledgeDocuments = fakeKnowledgeDocumentsContainer();
 
   return {
     documents,
@@ -251,6 +331,7 @@ export function fakeUsersContainer() {
     auditLogs,
     createAudit,
     catalog,
+    knowledgeDocuments,
     add: store,
   };
 }

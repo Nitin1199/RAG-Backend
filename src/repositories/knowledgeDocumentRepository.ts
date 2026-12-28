@@ -3,6 +3,7 @@ import { createHash } from "crypto";
 import { ErrorResponse, type PatchOperation } from "@azure/cosmos";
 
 import { knowledgeDocumentsContainer } from "../config/cosmos";
+import type { CatalogType } from "../interfaces/accessCatalog";
 import type {
   KnowledgeDocument,
   KnowledgeDocumentAccessLevel,
@@ -33,6 +34,8 @@ export type KnowledgeDocumentMetadata = Partial<
 
 // Each target status with the data that goes with it.
 export type KnowledgeDocumentStatusChange =
+  // Releases a claim without using up the attempt.
+  | { status: "PENDING" }
   | { status: "PROCESSING" }
   | { status: "INDEXED"; chunkCount: number }
   | { status: "FAILED"; errorMessage: string }
@@ -43,10 +46,11 @@ const STATUS_TRANSITIONS: Record<
   KnowledgeDocumentStatus,
   readonly KnowledgeDocumentStatus[]
 > = {
-  PENDING: ["PROCESSING", "DELETING"],
+  PENDING: ["PROCESSING", "FAILED", "DELETING"],
   // Not deletable until ingestion finishes or is marked failed, so that it
   // cannot keep adding chunks to a document that is being removed.
-  PROCESSING: ["INDEXED", "FAILED"],
+  // PROCESSING again is the reclaim of a stale claim, and PENDING its release.
+  PROCESSING: ["PENDING", "PROCESSING", "INDEXED", "FAILED"],
   INDEXED: ["PROCESSING", "DELETING"],
   FAILED: ["PROCESSING", "DELETING"],
   DELETING: ["DELETED"],
@@ -250,6 +254,11 @@ export async function updateKnowledgeDocumentStatus(
   ];
 
   switch (change.status) {
+    case "PENDING":
+      operations.push(
+        set("attemptCount", Math.max(0, previous.attemptCount - 1)),
+      );
+      break;
     case "PROCESSING":
       operations.push(
         set("processingStartedAt", now),
@@ -278,7 +287,81 @@ export async function updateKnowledgeDocumentStatus(
     operations.push({ op: "remove", path: "/errorMessage" });
   }
 
+  // Only a document being processed has a claim time.
+  if (
+    change.status !== "PROCESSING" &&
+    previous.processingStartedAt !== undefined
+  ) {
+    operations.push({ op: "remove", path: "/processingStartedAt" });
+  }
+
   return patchDocument(previous, operations);
+}
+
+// Moves the claim time forward, so that a live worker is not taken for a stale
+// one. Null means the record changed since it was read.
+export async function renewKnowledgeDocumentClaim(
+  previous: KnowledgeDocument,
+  updatedBy: string,
+): Promise<KnowledgeDocument | null> {
+  if (previous.status !== "PROCESSING") {
+    throw new AppError("Only a document being processed has a claim.", 409);
+  }
+
+  const now = new Date().toISOString();
+
+  return patchDocument(previous, [
+    set("processingStartedAt", now),
+    set("updatedBy", updatedBy),
+    set("updatedAt", now),
+  ]);
+}
+
+// Pending documents, and processing ones whose claim is older than
+// `staleBefore`, oldest first.
+export async function findKnowledgeDocumentIdsToProcess(
+  staleBefore: string,
+  limit: number,
+): Promise<string[]> {
+  const { resources } = await knowledgeDocumentsContainer.items
+    .query<{ documentId: string }>({
+      query:
+        `SELECT TOP @limit c.documentId FROM c WHERE c.status = "PENDING" ` +
+        `OR (c.status = "PROCESSING" AND (NOT IS_DEFINED(c.processingStartedAt) ` +
+        `OR c.processingStartedAt < @staleBefore)) ORDER BY c.createdAt ASC`,
+      parameters: [
+        { name: "@limit", value: limit },
+        { name: "@staleBefore", value: staleBefore },
+      ],
+    })
+    .fetchAll();
+
+  return resources.map((resource) => resource.documentId);
+}
+
+// Every document that is not DELETED still needs its catalog values.
+export async function countKnowledgeDocumentsWith(
+  type: CatalogType,
+  id: string,
+): Promise<number> {
+  const holds =
+    type === "businessUnit"
+      ? "c.businessUnit = @id"
+      : "ARRAY_CONTAINS(c.accessGroups, @id)";
+
+  const { resources } = await knowledgeDocumentsContainer.items
+    .query<number>({
+      query: `SELECT VALUE COUNT(1) FROM c WHERE c.status != "DELETED" AND ${holds}`,
+      parameters: [{ name: "@id", value: id }],
+    })
+    .fetchAll();
+
+  // Unknown must not read as unused.
+  if (resources[0] === undefined) {
+    throw new Error("Cosmos DB returned no count.");
+  }
+
+  return resources[0];
 }
 
 // Physical removal, for internal cleanup only. Normal deletion goes through the
