@@ -12,3 +12,7 @@ export const MAX_CONTINUATION_TOKEN_LENGTH = 8192;
 // length cap as above.
 export const DEFAULT_PENDING_USER_PAGE_SIZE = 20;
 export const MAX_PENDING_USER_PAGE_SIZE = 100;
+
+// Page-size limits for GET /api/admin/knowledge-documents.
+export const DEFAULT_DOCUMENT_PAGE_SIZE = 20;
+export const MAX_DOCUMENT_PAGE_SIZE = 100;

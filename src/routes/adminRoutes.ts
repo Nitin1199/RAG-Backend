@@ -12,7 +12,10 @@ import {
   updateCatalogEntryController,
   updateUserAccessController,
 } from "../controllers/adminController";
-import { uploadKnowledgeDocumentController } from "../controllers/knowledgeDocumentController";
+import {
+  listKnowledgeDocumentsController,
+  uploadKnowledgeDocumentController,
+} from "../controllers/knowledgeDocumentController";
 import { documentUploadMiddleware } from "../middleware/uploadMiddleware";
 import { validateRequest } from "../middleware/validateMiddleware";
 import {
@@ -25,7 +28,10 @@ import {
   listUsersSchema,
   updateCatalogEntrySchema,
 } from "../validators/adminValidator";
-import { uploadKnowledgeDocumentSchema } from "../validators/knowledgeDocumentValidator";
+import {
+  listKnowledgeDocumentsSchema,
+  uploadKnowledgeDocumentSchema,
+} from "../validators/knowledgeDocumentValidator";
 
 const router = Router();
 
@@ -85,6 +91,12 @@ router.delete(
   "/catalog/:type/:id",
   validateRequest(deleteCatalogEntrySchema),
   deleteCatalogEntryController,
+);
+
+router.get(
+  "/knowledge-documents",
+  validateRequest(listKnowledgeDocumentsSchema),
+  listKnowledgeDocumentsController,
 );
 
 // The upload is parsed first: the validator reads the multipart text fields.

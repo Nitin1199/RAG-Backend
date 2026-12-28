@@ -1,11 +1,22 @@
 import { z } from "zod";
 
+import {
+  DEFAULT_DOCUMENT_PAGE_SIZE,
+  MAX_CONTINUATION_TOKEN_LENGTH,
+  MAX_DOCUMENT_PAGE_SIZE,
+} from "../config/pagination";
+
 const catalogId = (name: string) =>
   z
     .string()
     .trim()
     .min(1, `${name} is required.`)
     .max(100, `${name} is too long.`);
+
+const accessLevel = z.enum(
+  ["public", "internal", "confidential", "restricted"],
+  "accessLevel must be 'public', 'internal', 'confidential' or 'restricted'.",
+);
 
 // A multipart field holds text, so the array arrives as JSON.
 const accessGroups = z
@@ -46,10 +57,7 @@ export const uploadKnowledgeDocumentSchema = z.object({
         .max(1000, "description is too long.")
         .default(""),
       businessUnit: catalogId("businessUnit"),
-      accessLevel: z.enum(
-        ["public", "internal", "confidential", "restricted"],
-        "accessLevel must be 'public', 'internal', 'confidential' or 'restricted'.",
-      ),
+      accessLevel,
       accessGroups: accessGroups.default([]),
     })
     .strict(),
@@ -60,3 +68,41 @@ export const uploadKnowledgeDocumentSchema = z.object({
 export type UploadKnowledgeDocumentBody = z.infer<
   typeof uploadKnowledgeDocumentSchema
 >["body"];
+
+export const listKnowledgeDocumentsSchema = z.object({
+  body: z.object({}).strict(),
+  params: z.object({}).strict(),
+  query: z
+    .object({
+      businessUnit: catalogId("businessUnit").exactOptional(),
+      accessLevel: accessLevel.exactOptional(),
+      status: z
+        .enum(
+          ["PENDING", "PROCESSING", "INDEXED", "FAILED", "DELETING", "DELETED"],
+          "status must be 'PENDING', 'PROCESSING', 'INDEXED', 'FAILED', 'DELETING' or 'DELETED'.",
+        )
+        .exactOptional(),
+      // Part of a title or file name. Blank means no search.
+      search: z.string().trim().max(200, "search is too long.").exactOptional(),
+
+      // Non-numeric or < 1 -> 400. Above the maximum -> clamped to the maximum.
+      limit: z.coerce
+        .number("limit must be a number.")
+        .int("limit must be an integer.")
+        .min(1, "limit must be at least 1.")
+        .transform((n) => Math.min(n, MAX_DOCUMENT_PAGE_SIZE))
+        .default(DEFAULT_DOCUMENT_PAGE_SIZE),
+
+      // Token returned by the previous page, for the same filters.
+      continuationToken: z
+        .string()
+        .min(1, "continuationToken cannot be empty.")
+        .max(MAX_CONTINUATION_TOKEN_LENGTH, "continuationToken is too long.")
+        .exactOptional(),
+    })
+    .strict(),
+});
+
+export type ListKnowledgeDocumentsQuery = z.infer<
+  typeof listKnowledgeDocumentsSchema
+>["query"];
