@@ -4,8 +4,11 @@ import { usersContainer } from "../config/cosmos";
 import type { CatalogType } from "../interfaces/accessCatalog";
 import type { UserAuditLog } from "../interfaces/userAuditLog";
 import type { UserProfile } from "../interfaces/userProfile";
-import { AppError } from "../utils/AppError";
-import { openPageToken, sealPageToken } from "../utils/pageToken";
+import {
+  fetchNonEmptyPage,
+  openScopedPageToken,
+  sealPageToken,
+} from "../utils/pageToken";
 
 export type ListedUser = Pick<
   UserProfile,
@@ -85,23 +88,7 @@ export const STATUS_CONDITIONS = {
     "(NOT IS_DEFINED(c.roles) OR NOT ARRAY_CONTAINS(c.roles, 'admin'))",
 };
 
-// Cosmos may answer a cross-partition request with no items but more to scan.
-// Bounds how many such answers one API call reads through.
-const MAX_EMPTY_FETCHES = 10;
-
 export type ListedStatus = "pending" | "active" | "deactivated";
-
-// A continuation token only resumes the query it came from.
-function openListToken(status: ListedStatus, token: string): string {
-  const opened = openPageToken(token);
-  const prefix = `${status}:`;
-
-  if (!opened.startsWith(prefix)) {
-    throw new AppError("Invalid continuation token.", 400);
-  }
-
-  return opened.slice(prefix.length);
-}
 
 /**
  * One page of users with the given status, oldest registration first.
@@ -132,22 +119,12 @@ export async function findUsersByStatus(
       enableQueryControl: true,
       maxItemCount: limit,
       ...(continuationToken && {
-        continuationToken: openListToken(status, continuationToken),
+        continuationToken: openScopedPageToken(continuationToken, status),
       }),
     },
   );
 
-  let response = await iterator.fetchNext();
-
-  for (
-    let fetches = 1;
-    fetches < MAX_EMPTY_FETCHES &&
-    !response.resources?.length &&
-    iterator.hasMoreResults();
-    fetches++
-  ) {
-    response = await iterator.fetchNext();
-  }
+  const response = await fetchNonEmptyPage(iterator);
 
   return {
     users: response.resources ?? [],
