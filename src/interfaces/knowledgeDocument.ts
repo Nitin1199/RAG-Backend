@@ -32,6 +32,18 @@ export interface KnowledgeDocumentVersion {
   errorMessage?: string;
 }
 
+// One status change.
+export interface KnowledgeDocumentStatusEntry {
+  status: KnowledgeDocumentStatus;
+  at: string;
+  version: number;
+  // Who or what made the change.
+  by?: string;
+  // Why a document became PENDING.
+  event?: "uploaded" | "new-version" | "reindex" | "released";
+  errorMessage?: string;
+}
+
 export interface KnowledgeDocument {
   id: string; // same as `documentId`
   documentId: string; // partition key
@@ -73,6 +85,8 @@ export interface KnowledgeDocument {
   // The version whose chunks are in the search index, if any.
   indexedVersion?: number;
   previousVersions?: KnowledgeDocumentVersion[];
+  // Absent on older records: read it through `statusHistory`.
+  statusHistory?: KnowledgeDocumentStatusEntry[];
 
   deletedAt?: string;
   deletedBy?: string;

@@ -127,6 +127,15 @@ describe("create and read", () => {
     assert.deepEqual(create.mock.calls[0]!.arguments[0], {
       ...newDocument(),
       id: "doc-1",
+      statusHistory: [
+        {
+          status: "PENDING",
+          at: newDocument().createdAt,
+          version: 1,
+          by: newDocument().uploadedBy,
+          event: "uploaded",
+        },
+      ],
     });
   });
 

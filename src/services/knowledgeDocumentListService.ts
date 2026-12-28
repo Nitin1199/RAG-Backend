@@ -6,6 +6,7 @@ import {
   type KnowledgeDocumentFilters,
 } from "../repositories/knowledgeDocumentRepository";
 import { AppError } from "../utils/AppError";
+import { statusHistory } from "../utils/statusHistory";
 import { accessLabels, loadCatalog, type Catalog } from "./accessCatalogService";
 import { findUserById } from "./userRepository";
 
@@ -38,6 +39,8 @@ function toView(
     accessGroups: document.accessGroups,
     ...accessLabels(catalog, document),
     status: document.status,
+    // When the current status began.
+    statusSince: statusHistory(document).at(-1)?.at ?? document.updatedAt,
     version: document.version,
     // The version chat answers from, or null if none is in the index.
     searchableVersion:
@@ -88,15 +91,29 @@ export async function getDocument(documentId: string) {
   }
 
   const previous = [...(document.previousVersions ?? [])].reverse();
+  const history = statusHistory(document);
+  // The worker is not a user, so it has no name to look up.
+  const actor = (id?: string) => (id?.startsWith("system:") ? undefined : id);
   const [catalog, names] = await Promise.all([
     loadCatalog(),
-    uploaderNames(
-      [document, ...previous].map((version) => version.uploadedBy),
-    ),
+    uploaderNames([
+      ...[document, ...previous].map((version) => version.uploadedBy),
+      ...history.flatMap((entry) => actor(entry.by) ?? []),
+    ]),
   ]);
 
   return {
     ...toView(document, catalog, names),
+    // Oldest first.
+    statusHistory: history.map((entry) => ({
+      status: entry.status,
+      at: entry.at,
+      version: entry.version,
+      event: entry.event ?? null,
+      // Empty for the worker, or if the person has no saved name.
+      byName: names.get(actor(entry.by) ?? "") ?? "",
+      errorMessage: entry.errorMessage ?? null,
+    })),
     previousVersions: previous.map((version) => ({
       version: version.version,
       originalFileName: version.originalFileName,

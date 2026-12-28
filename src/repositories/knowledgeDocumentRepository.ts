@@ -15,6 +15,7 @@ import {
   openScopedPageToken,
   sealPageToken,
 } from "../utils/pageToken";
+import { addStatus } from "../utils/statusHistory";
 
 export type NewKnowledgeDocument = Omit<KnowledgeDocument, "id" | "_etag">;
 
@@ -79,6 +80,15 @@ export async function createKnowledgeDocument(
     await knowledgeDocumentsContainer.items.create<KnowledgeDocument>({
       ...fields,
       id: fields.documentId,
+      statusHistory: [
+        {
+          status: fields.status,
+          at: fields.createdAt,
+          version: fields.version,
+          by: fields.uploadedBy,
+          event: "uploaded",
+        },
+      ],
     });
 
   if (!resource) {
@@ -254,6 +264,19 @@ export async function updateKnowledgeDocumentStatus(
     set("status", change.status),
     set("updatedBy", updatedBy),
     set("updatedAt", now),
+    set(
+      "statusHistory",
+      addStatus(previous, {
+        status: change.status,
+        at: now,
+        version: previous.version,
+        by: updatedBy,
+        ...(change.status === "PENDING" && { event: "released" }),
+        ...(change.status === "FAILED" && {
+          errorMessage: change.errorMessage,
+        }),
+      }),
+    ),
   ];
 
   switch (change.status) {
@@ -396,6 +419,13 @@ export async function requeueKnowledgeDocument(
     attemptCount: 0,
     updatedBy,
     updatedAt: now,
+    statusHistory: addStatus(previous, {
+      status: "PENDING",
+      at: now,
+      version: newVersion?.version ?? previous.version,
+      by: updatedBy,
+      event: newVersion ? "new-version" : "reindex",
+    }),
   };
 
   try {

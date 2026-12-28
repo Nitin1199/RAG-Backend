@@ -135,6 +135,7 @@ describe("knowledge document list", () => {
             businessUnitLabel: "Finance",
             accessGroupLabels: ["Leads"],
             status: "FAILED",
+            statusSince: "2026-01-02T00:00:00.000Z",
             version: 1,
             searchableVersion: null,
             chunkCount: 0,

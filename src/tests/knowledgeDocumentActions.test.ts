@@ -199,6 +199,51 @@ describe("document details", () => {
   });
 });
 
+describe("status history", () => {
+  const steps = async (id: string) =>
+    (await call("GET", id)).body.data.statusHistory.map(
+      (entry: any) => [entry.status, entry.version, entry.event],
+    );
+
+  it("keeps every change across a reindex, a failure and a delete", async () => {
+    const id = await indexed();
+    await call("POST", `${id}/reindex`);
+    await processKnowledgeDocument(id);
+    await call("POST", `${id}/versions`, fileForm());
+    failing = "embedding";
+    await processKnowledgeDocument(id);
+    failing = null;
+    await call("DELETE", id);
+
+    assert.deepEqual(await steps(id), [
+      // The fixture has no history of its own, so its upload is rebuilt.
+      ["PENDING", 1, "uploaded"],
+      ["PROCESSING", 1, null],
+      ["INDEXED", 1, null],
+      ["PENDING", 1, "reindex"],
+      ["PROCESSING", 1, null],
+      ["INDEXED", 1, null],
+      ["PENDING", 2, "new-version"],
+      ["PROCESSING", 2, null],
+      ["FAILED", 2, null],
+      ["DELETING", 2, null],
+      ["DELETED", 2, null],
+    ]);
+  });
+
+  it("is rebuilt from the known times of an older record", async () => {
+    const id = add({
+      status: "INDEXED",
+      indexedAt: "2026-01-01T00:01:00.000Z",
+    });
+
+    assert.deepEqual(await steps(id), [
+      ["PENDING", 1, "uploaded"],
+      ["INDEXED", 1, null],
+    ]);
+  });
+});
+
 describe("reindex", () => {
   it("queues the document again and indexes it", async () => {
     const id = await indexed();

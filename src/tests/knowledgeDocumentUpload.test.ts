@@ -222,6 +222,15 @@ describe("knowledge document upload", () => {
       uploadedBy: "auth0|admin",
       updatedBy: "auth0|admin",
       updatedAt: createdAt,
+      statusHistory: [
+        {
+          status: "PENDING",
+          at: createdAt,
+          version: 1,
+          by: "auth0|admin",
+          event: "uploaded",
+        },
+      ],
     });
     assert.equal(storage.blobs.get(blobName)!.content.toString(), "Twenty days.");
   });
