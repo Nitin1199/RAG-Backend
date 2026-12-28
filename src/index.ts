@@ -77,7 +77,7 @@ import { ingestDocument } from "./services/documentIngestionService";
 //       "Azure AI Language",
 //       text,
 //       "Engineering",
-//       "Public",
+//       "public",
 //       []
 //     );
 

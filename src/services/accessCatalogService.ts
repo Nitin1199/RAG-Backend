@@ -2,6 +2,7 @@ import { ErrorResponse } from "@azure/cosmos";
 import { randomUUID } from "crypto";
 
 import type { CatalogEntry, CatalogType } from "../interfaces/accessCatalog";
+import type { KnowledgeDocumentAccessLevel } from "../interfaces/knowledgeDocument";
 import {
   createCatalogEntry,
   deleteCatalogEntry,
@@ -84,23 +85,48 @@ export function accessRefusal(
   return refused;
 }
 
-// For ingestion scripts: a mistyped ID would index documents nobody can read.
-export async function assertKnownAccess(
-  businessUnit: string,
-  accessGroups: string[],
-): Promise<void> {
-  const catalog = await loadCatalog();
-  const unknown = [
-    ...(catalog.businessUnit.has(businessUnit)
-      ? []
-      : [`business unit "${businessUnit}"`]),
-    ...accessGroups
-      .filter((id) => !catalog.accessGroup.has(id))
-      .map((id) => `access group "${id}"`),
-  ];
+// Whether each level is readable only through an access group. The search
+// filter ignores the groups of the other levels, so they may have any or none.
+const NEEDS_GROUP: Record<KnowledgeDocumentAccessLevel, boolean> = {
+  public: false,
+  internal: false,
+  confidential: true,
+  restricted: true,
+};
 
-  if (unknown.length > 0) {
-    throw new Error(`Not in the access catalog: ${unknown.join(", ")}`);
+// Why this level and these groups do not fit together, if they do not.
+export function accessLevelRefusal(
+  accessLevel: string,
+  accessGroups: string[],
+): AppError | null {
+  if (!Object.hasOwn(NEEDS_GROUP, accessLevel)) {
+    return new AppError(
+      `Invalid access level "${accessLevel}". Use ` +
+        `${Object.keys(NEEDS_GROUP).join(", ")}.`,
+      400,
+    );
+  }
+
+  return NEEDS_GROUP[accessLevel as KnowledgeDocumentAccessLevel] &&
+    accessGroups.length === 0
+    ? new AppError(
+        `A ${accessLevel} document needs at least one access group.`,
+        400,
+      )
+    : null;
+}
+
+// For ingestion: a wrong value would index a document with the wrong readers,
+// or none. The business unit and every group must exist and be active.
+export async function assertDocumentAccess(
+  access: Access & { accessLevel: string },
+): Promise<void> {
+  const refused =
+    accessLevelRefusal(access.accessLevel, access.accessGroups) ??
+    accessRefusal(await loadCatalog(), access);
+
+  if (refused) {
+    throw refused;
   }
 }
 

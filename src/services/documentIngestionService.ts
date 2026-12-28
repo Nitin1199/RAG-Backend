@@ -1,19 +1,8 @@
-
-import { SearchClient } from "@azure/search-documents";
-import { AzureKeyCredential } from "@azure/core-auth";
-import { createHash } from "node:crypto";
-
-import { config } from "../config/env";
 import { logger } from "../utils/logger";
 import { generateEmbedding } from "./embeddingService";
 import { splitIntoChunks } from "./chunkingService";
-import { assertKnownAccess } from "./accessCatalogService";
-
-const searchClient = new SearchClient(
-  config.azureSearchEndpoint,
-  config.azureSearchIndex,
-  new AzureKeyCredential(config.azureSearchAdminKey)
-);
+import { assertDocumentAccess } from "./accessCatalogService";
+import { deleteDocumentChunks, uploadChunks } from "./searchDocumentService";
 
 export interface IngestDocument {
   documentId: string;
@@ -24,6 +13,19 @@ export interface IngestDocument {
   accessGroups: string[];
 }
 
+// Indexing failed and the chunks it left behind could not be removed. Until
+// `deleteDocumentChunks` succeeds, part of the document may be searchable.
+export class IngestionCleanupError extends Error {
+  override name = "IngestionCleanupError";
+}
+
+/**
+ * Indexes a document, replacing any chunks it already has. The old chunks are
+ * removed before the new ones are uploaded, so old and new content are never
+ * searchable together, and a failure leaves the document out of the index.
+ *
+ * Do not run twice at once for the same document.
+ */
 export async function ingestDocument(
   documentId: string,
   title: string,
@@ -34,7 +36,7 @@ export async function ingestDocument(
 ) {
   logger.info({ documentId, title }, "Starting ingestion");
 
-  await assertKnownAccess(businessUnit, accessGroups);
+  await assertDocumentAccess({ businessUnit, accessLevel, accessGroups });
 
   // 1. Split document into chunks.
   const chunks = splitIntoChunks(
@@ -52,7 +54,7 @@ export async function ingestDocument(
     throw new Error("Document contains no text");
   }
 
-  // 2. Generate embeddings.
+  // 2. Generate embeddings. The index is untouched until all have succeeded.
   const documents = [];
 
   for (const chunk of chunks) {
@@ -72,19 +74,31 @@ export async function ingestDocument(
     });
   }
 
-  // 3. Upload chunks and vectors.
-  const result = await searchClient.uploadDocuments(documents);
+  // 3. Remove the previous version, which may have had more chunks.
+  await deleteDocumentChunks(documentId);
 
-  const failedDocuments = result.results.filter(
-    (item) => !item.succeeded
-  );
-
-  if (failedDocuments.length > 0) {
-    throw new Error(
-      `Failed to upload ${failedDocuments.length} documents: ${
-        failedDocuments.map((item) => item.errorMessage).join("; ")
-      }`
+  // 4. Upload chunks and vectors.
+  try {
+    await uploadChunks(documents);
+  } catch (error) {
+    logger.error(
+      { documentId, err: error },
+      "Indexing failed, removing uploaded chunks",
     );
+
+    try {
+      await deleteDocumentChunks(documentId, {
+        knownIds: documents.map((document) => document.id),
+      });
+    } catch (cleanupError) {
+      throw new IngestionCleanupError(
+        `Indexing document "${documentId}" failed, and its partial chunks ` +
+          `could not be removed.`,
+        { cause: new AggregateError([error, cleanupError]) },
+      );
+    }
+
+    throw error;
   }
 
   logger.info({ documentId, chunkCount: documents.length }, "Successfully indexed chunks");
@@ -93,6 +107,6 @@ export async function ingestDocument(
     documentId,
     title,
     totalChunks: chunks.length,
-    uploadedChunks: result.results.length,
+    uploadedChunks: documents.length,
   };
 }

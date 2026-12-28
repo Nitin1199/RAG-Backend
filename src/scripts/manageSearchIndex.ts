@@ -5,7 +5,11 @@ import {
 
 import { AzureKeyCredential } from "@azure/core-auth";
 import { config } from "../config/env";
-import { loadCatalog } from "../services/accessCatalogService";
+import {
+  accessLevelRefusal,
+  loadCatalog,
+} from "../services/accessCatalogService";
+import { deleteDocumentChunks } from "../services/searchDocumentService";
 
 // --------------------------------------------------
 // Types
@@ -197,19 +201,6 @@ function getPermissionMetadata(
     );
   }
 
-  const validAccessLevels: AccessLevel[] = [
-    "public",
-    "internal",
-    "confidential",
-    "restricted",
-  ];
-
-  if (!validAccessLevels.includes(metadata.accessLevel)) {
-    throw new Error(
-      `Invalid accessLevel for ${document.documentId}: ${metadata.accessLevel}`
-    );
-  }
-
   if (!Array.isArray(metadata.accessGroups)) {
     throw new Error(
       `accessGroups must be an array for ${document.documentId}`
@@ -226,13 +217,13 @@ function getPermissionMetadata(
     );
   }
 
-  if (
-    ["confidential", "restricted"].includes(metadata.accessLevel) &&
-    metadata.accessGroups.length === 0
-  ) {
-    throw new Error(
-      `${metadata.accessLevel} documents must have at least one access group: ${document.documentId}`
-    );
+  const refused = accessLevelRefusal(
+    metadata.accessLevel,
+    metadata.accessGroups,
+  );
+
+  if (refused) {
+    throw new Error(`${document.documentId}: ${refused.message}`);
   }
 
   return metadata;
@@ -341,9 +332,7 @@ async function backfillPermissions(
 // Delete documents by documentId
 // --------------------------------------------------
 
-async function deleteDocuments(
-  documents: SearchDocument[]
-): Promise<void> {
+async function deleteDocuments(): Promise<void> {
   console.log("\n========== DOCUMENT DELETION ==========\n");
 
   if (DOCUMENT_IDS_TO_DELETE.length === 0) {
@@ -360,59 +349,12 @@ async function deleteDocuments(
     return;
   }
 
-  const documentsToDelete = documents.filter((document) =>
-    DOCUMENT_IDS_TO_DELETE.includes(document.documentId)
-  );
+  // Stops at the first document that cannot be fully deleted.
+  for (const documentId of DOCUMENT_IDS_TO_DELETE) {
+    const deletedCount = await deleteDocumentChunks(documentId);
 
-  if (documentsToDelete.length === 0) {
-    console.log("No matching documents found.");
-    return;
+    console.log(`${documentId}: deleted ${deletedCount} chunks.`);
   }
-
-  console.log(
-    `Chunks selected for deletion: ${documentsToDelete.length}`
-  );
-
-  console.log(
-    "Document IDs:",
-    [...new Set(documentsToDelete.map((doc) => doc.documentId))]
-  );
-
-  let deletedCount = 0;
-
-  for (
-    let i = 0;
-    i < documentsToDelete.length;
-    i += BATCH_SIZE
-  ) {
-    const batch = documentsToDelete.slice(
-      i,
-      i + BATCH_SIZE
-    );
-
-    const result = await searchClient.deleteDocuments(
-      "id",
-      batch.map((document) => document.id)
-    );
-
-    const failedDeletes = result.results.filter(
-      (item) => !item.succeeded
-    );
-
-    if (failedDeletes.length > 0) {
-      console.error("Failed deletions:", failedDeletes);
-
-      throw new Error(
-        `${failedDeletes.length} document deletions failed.`
-      );
-    }
-
-    deletedCount += batch.length;
-  }
-
-  console.log(
-    `Successfully deleted ${deletedCount} chunks.`
-  );
 
   console.log("\n=======================================\n");
 }
@@ -442,7 +384,7 @@ async function main(): Promise<void> {
         break;
 
       case "delete":
-        await deleteDocuments(documents);
+        await deleteDocuments();
         break;
 
       default:

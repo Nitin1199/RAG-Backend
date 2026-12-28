@@ -4,6 +4,7 @@ import { AzureKeyCredential } from "@azure/core-auth";
 
 import { config } from "../config/env";
 import { logger } from "../utils/logger";
+import { escapeODataValue } from "../utils/odata";
 import { generateEmbedding } from "./embeddingService";
 import type { CatalogType } from "../interfaces/accessCatalog";
 import type { UserContext } from "../interfaces/userContext";
@@ -20,10 +21,6 @@ export interface SearchDocument {
   businessUnit?: string;
   accessLevel?: string;
   accessGroups?: string[];
-}
-
-function escapeODataValue(value: string): string {
-  return value.replace(/'/g, "''");
 }
 
 const searchClient = new SearchClient<SearchDocument>(
@@ -154,7 +151,6 @@ export async function searchDocuments(
   // Avoid logging user IDs, group information or the filter itself
   // in production logs.
   requestLogger.debug("[Search] Authorization filter applied");
-  requestLogger.info({ filter }, "Azure AI Search authorization filter")
 
   // 2. Execute vector similarity search.
   const searchResults = await searchClient.search(question, {
