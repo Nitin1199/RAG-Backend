@@ -5,6 +5,7 @@ import {
 
 import { AzureKeyCredential } from "@azure/core-auth";
 import { config } from "../config/env";
+import { loadCatalog } from "../services/accessCatalogService";
 
 // --------------------------------------------------
 // Types
@@ -263,6 +264,20 @@ async function backfillPermissions(
       accessGroups: metadata.accessGroups,
     };
   });
+
+  // Before any write: a mistyped group would hide documents from everyone.
+  const { accessGroup } = await loadCatalog();
+  const unknown = new Set(
+    updates
+      .flatMap((update) => update.accessGroups)
+      .filter((group) => !accessGroup.has(group)),
+  );
+
+  if (unknown.size > 0) {
+    throw new Error(
+      `Not in the access catalog: ${[...unknown].join(", ")}`,
+    );
+  }
 
   console.log("Preview of permission updates:");
 

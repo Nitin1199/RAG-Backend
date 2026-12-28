@@ -6,6 +6,7 @@
   "scripts": {
     "test": "node --import tsx --test --test-force-exit \"src/tests/**/*.test.ts\"",
     "users:backfill": "tsx src/scripts/backfillUserStatus.ts",
+    "catalog:seed": "tsx src/scripts/seedAccessCatalog.ts",
     "index:manage": "tsx src/scripts/manageSearchIndex.ts",
     "dev": "tsx watch src/server.ts",
     "build": "tsc",

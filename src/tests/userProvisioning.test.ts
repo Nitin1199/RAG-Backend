@@ -29,7 +29,7 @@ describe("JIT provisioning", () => {
     assert.equal(doc.createdAt, doc.updatedAt);
   });
 
-  it("does not recreate or overwrite an existing profile", async () => {
+  it("does not recreate a profile or overwrite its name and access", async () => {
     const db = fakeUsersContainer();
     db.add(userProfile("auth0|old", { roles: ["user", "admin"] }));
     const before = structuredClone(db.documents.get("auth0|old"));
@@ -42,9 +42,17 @@ describe("JIT provisioning", () => {
       isEmployee: true,
       accessGroups: ["engineering-team"],
       roles: ["user", "admin"],
+      name: "auth0|old",
+      email: "new@example.com",
     });
     assert.equal(db.create.mock.callCount(), 0);
-    assert.deepEqual(db.documents.get("auth0|old"), before);
+    const after = db.documents.get("auth0|old");
+    assert.deepEqual(after, {
+      ...before,
+      email: identity.email,
+      updatedAt: after.updatedAt,
+      _etag: after._etag,
+    });
   });
 
   it("handles concurrent first logins with one document", async () => {
@@ -89,5 +97,68 @@ describe("JIT provisioning", () => {
 
     await assert.rejects(resolveUserContext("auth0|x", identity), { code: 429 });
     assert.equal(db.create.mock.callCount(), 0);
+  });
+});
+
+describe("identity sync", () => {
+  const blank = { name: "", email: "" };
+
+  it("fills an empty profile, including a pending user's", async () => {
+    const db = fakeUsersContainer();
+    db.add(
+      userProfile("auth0|p", {
+        ...blank,
+        businessUnit: "Unassigned",
+        isActive: false,
+      }),
+    );
+
+    assert.equal(await resolveUserContext("auth0|p", identity), null);
+
+    const doc = db.documents.get("auth0|p");
+    assert.equal(doc.email, identity.email);
+    assert.equal(doc.name, identity.name);
+    assert.equal(doc.isActive, false);
+  });
+
+  it("writes nothing when unchanged or when claims are missing", async () => {
+    const db = fakeUsersContainer();
+    const saved = db.add(userProfile("auth0|u", { ...identity }));
+
+    await resolveUserContext("auth0|u", identity);
+    const context = await resolveUserContext("auth0|u", blank);
+
+    assert.equal(context?.email, identity.email);
+    assert.equal(db.documents.get("auth0|u")._etag, saved._etag);
+  });
+
+  it("ignores a name that is an email address", async () => {
+    const db = fakeUsersContainer();
+    db.add(userProfile("auth0|u", blank));
+    const emailAsName = { email: "", name: "someone@example.com" };
+
+    await resolveUserContext("auth0|u", emailAsName);
+    await resolveUserContext("auth0|new", emailAsName);
+
+    assert.equal(db.documents.get("auth0|u").name, "");
+    assert.equal(db.documents.get("auth0|new").name, "");
+  });
+
+  it("lets the user in when the sync write fails", async () => {
+    const db = fakeUsersContainer();
+    db.add(userProfile("auth0|u", blank));
+    mock.method(usersContainer, "item", () => ({
+      read: async () => ({
+        resource: structuredClone(db.documents.get("auth0|u")),
+      }),
+      patch: async () => {
+        throw cosmosError(503);
+      },
+    }));
+
+    const context = await resolveUserContext("auth0|u", identity);
+
+    assert.equal(context?.userId, "auth0|u");
+    assert.equal(context?.email, "");
   });
 });

@@ -2,20 +2,37 @@ import { Router } from "express";
 
 import {
   activateUserController,
+  createCatalogEntryController,
   deactivateUserController,
+  deleteCatalogEntryController,
+  listAccessOptionsController,
+  listCatalogController,
   listUsersController,
   reactivateUserController,
+  updateCatalogEntryController,
+  updateUserAccessController,
 } from "../controllers/adminController";
 import { validateRequest } from "../middleware/validateMiddleware";
 import {
   activateUserSchema,
+  createCatalogEntrySchema,
   deactivateUserSchema,
+  deleteCatalogEntrySchema,
+  listAccessOptionsSchema,
+  listCatalogSchema,
   listUsersSchema,
+  updateCatalogEntrySchema,
 } from "../validators/adminValidator";
 
 const router = Router();
 
 router.get("/users", validateRequest(listUsersSchema), listUsersController);
+
+router.get(
+  "/access-options",
+  validateRequest(listAccessOptionsSchema),
+  listAccessOptionsController,
+);
 
 router.patch(
   "/users/:userId/activate",
@@ -34,6 +51,37 @@ router.patch(
   "/users/:userId/reactivate",
   validateRequest(activateUserSchema),
   reactivateUserController,
+);
+
+// Takes the same body as activation.
+router.patch(
+  "/users/:userId/access",
+  validateRequest(activateUserSchema),
+  updateUserAccessController,
+);
+
+router.get(
+  "/catalog/:type",
+  validateRequest(listCatalogSchema),
+  listCatalogController,
+);
+
+router.post(
+  "/catalog/:type",
+  validateRequest(createCatalogEntrySchema),
+  createCatalogEntryController,
+);
+
+router.patch(
+  "/catalog/:type/:id",
+  validateRequest(updateCatalogEntrySchema),
+  updateCatalogEntryController,
+);
+
+router.delete(
+  "/catalog/:type/:id",
+  validateRequest(deleteCatalogEntrySchema),
+  deleteCatalogEntryController,
 );
 
 export default router;

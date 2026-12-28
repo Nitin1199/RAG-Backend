@@ -31,6 +31,7 @@ export const config = {
   cosmosMessagesContainer: getRequiredEnv("COSMOS_MESSAGES_CONTAINER"),
   cosmosUsersContainer: getRequiredEnv("COSMOS_USERS_CONTAINER"),
   cosmosUserAuditLogsContainer: getRequiredEnv("COSMOS_USER_AUDIT_LOGS_CONTAINER"),
+  cosmosAccessCatalogContainer: getRequiredEnv("COSMOS_ACCESS_CATALOG_CONTAINER"),
   llmMaxOutputTokens: parseInt(getRequiredEnv("LLM_MAX_OUTPUT_TOKENS"), 10) || 1500,
   authDomain: getRequiredEnv("AUTH0_DOMAIN"),
   authAudience: getRequiredEnv("AUTH0_AUDIENCE")

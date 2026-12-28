@@ -3,7 +3,12 @@ import "./testEnv";
 import { mock } from "node:test";
 import { ErrorResponse } from "@azure/cosmos";
 
-import { userAuditLogsContainer, usersContainer } from "../../config/cosmos";
+import {
+  accessCatalogContainer,
+  userAuditLogsContainer,
+  usersContainer,
+} from "../../config/cosmos";
+import type { CatalogEntry, CatalogType } from "../../interfaces/accessCatalog";
 import type { UserProfile } from "../../interfaces/userProfile";
 
 export function cosmosError(code: number): ErrorResponse {
@@ -32,6 +37,91 @@ export function userProfile(
   };
 }
 
+export function catalogEntry(
+  type: CatalogType,
+  id: string,
+  overrides: Partial<CatalogEntry> = {},
+): CatalogEntry {
+  const label = overrides.label ?? id;
+
+  return {
+    id,
+    type,
+    label,
+    labelKey: label.toLowerCase(),
+    description: "",
+    isActive: true,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+    createdBy: "seed",
+    updatedBy: "seed",
+    ...overrides,
+  };
+}
+
+// The access catalog container, including its unique key on (type, labelKey).
+function fakeCatalogContainer() {
+  const entries = new Map<string, any>();
+  let version = 0;
+  const key = (type: string, id: string) => `${type}/${id}`;
+  const add = (entry: CatalogEntry) =>
+    entries.set(key(entry.type, entry.id), {
+      ...structuredClone(entry),
+      _etag: `catalog-${++version}`,
+    });
+  const assertUnique = (entry: CatalogEntry) => {
+    for (const other of entries.values()) {
+      if (
+        other.type === entry.type &&
+        other.id !== entry.id &&
+        other.labelKey === entry.labelKey
+      ) {
+        throw cosmosError(409);
+      }
+    }
+  };
+
+  mock.method(accessCatalogContainer.items, "query", (_: any, options: any) => ({
+    fetchAll: async () => ({
+      resources: structuredClone(
+        [...entries.values()].filter(
+          (e) => !options.partitionKey || e.type === options.partitionKey,
+        ),
+      ),
+    }),
+  }));
+
+  mock.method(accessCatalogContainer.items, "create", async (entry: any) => {
+    assertUnique(entry);
+    add(entry);
+    return { resource: entry };
+  });
+
+  mock.method(accessCatalogContainer, "item", (id: string, type: string) => ({
+    read: async () => ({
+      resource: structuredClone(entries.get(key(type, id))),
+    }),
+    replace: async (entry: any, options: any = {}) => {
+      const etag = options.accessCondition?.condition;
+      if (etag && etag !== entries.get(key(type, id))?._etag) {
+        throw cosmosError(412);
+      }
+      assertUnique(entry);
+      add(entry);
+      return { resource: entry };
+    },
+    delete: async () => {
+      entries.delete(key(type, id));
+      return {};
+    },
+  }));
+
+  return {
+    add,
+    get: (type: CatalogType, id: string) => entries.get(key(type, id)),
+  };
+}
+
 // Evaluates the small subset of Cosmos SQL the app uses in WHERE clauses. Not a
 // general parser: comparisons with a missing property follow JavaScript rules.
 function matches(sql: string, doc: any): boolean {
@@ -40,6 +130,7 @@ function matches(sql: string, doc: any): boolean {
     .replace(/NOT IS_DEFINED\(([^)]+)\)/g, "($1 === undefined)")
     .replace(/IS_DEFINED\(([^)]+)\)/g, "($1 !== undefined)")
     .replace(/NOT ARRAY_CONTAINS\(([^,]+), ([^)]+)\)/g, "!($1 ?? []).includes($2)")
+    .replace(/ARRAY_CONTAINS\(([^,]+), ([^)]+)\)/g, "($1 ?? []).includes($2)")
     .replace(/!=/g, "!==")
     .replace(/ = /g, " === ")
     .replace(/\bAND\b/g, "&&")
@@ -82,7 +173,18 @@ export function fakeUsersContainer() {
         };
       }
 
-      const where = spec.query.split("WHERE")[1].split("ORDER BY")[0];
+      let where = spec.query.split("WHERE")[1].split("ORDER BY")[0];
+      for (const { name, value } of spec.parameters ?? []) {
+        where = where.replaceAll(name, JSON.stringify(value));
+      }
+
+      if (spec.query.includes("COUNT(1)")) {
+        const count = [...documents.values()].filter((d) =>
+          matches(where, d),
+        ).length;
+        return { fetchAll: async () => ({ resources: [count] }) };
+      }
+
       let more = true;
 
       return {
@@ -140,5 +242,15 @@ export function fakeUsersContainer() {
     };
   });
 
-  return { documents, create, query, auditLogs, createAudit, add: store };
+  const catalog = fakeCatalogContainer();
+
+  return {
+    documents,
+    create,
+    query,
+    auditLogs,
+    createAudit,
+    catalog,
+    add: store,
+  };
 }

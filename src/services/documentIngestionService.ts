@@ -7,6 +7,7 @@ import { config } from "../config/env";
 import { logger } from "../utils/logger";
 import { generateEmbedding } from "./embeddingService";
 import { splitIntoChunks } from "./chunkingService";
+import { assertKnownAccess } from "./accessCatalogService";
 
 const searchClient = new SearchClient(
   config.azureSearchEndpoint,
@@ -32,6 +33,8 @@ export async function ingestDocument(
   accessGroups: string[],
 ) {
   logger.info({ documentId, title }, "Starting ingestion");
+
+  await assertKnownAccess(businessUnit, accessGroups);
 
   // 1. Split document into chunks.
   const chunks = splitIntoChunks(

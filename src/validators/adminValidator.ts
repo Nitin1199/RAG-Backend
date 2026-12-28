@@ -43,6 +43,12 @@ export const listUsersSchema = z.object({
 
 export type ListUsersQuery = z.infer<typeof listUsersSchema>["query"];
 
+export const listAccessOptionsSchema = z.object({
+  body: z.object({}).strict(),
+  params: z.object({}).strict(),
+  query: z.object({}).strict(),
+});
+
 // Strict: extra keys such as `roles` or `isActive` are rejected.
 export const activateUserSchema = z.object({
   body: z.object({
@@ -76,5 +82,72 @@ export type ActivateUserBody = z.infer<typeof activateUserSchema>["body"];
 export const deactivateUserSchema = z.object({
   body: z.object({}).strict(),
   params: z.object({ userId }).strict(),
+  query: z.object({}).strict(),
+});
+
+const catalogType = z
+  .enum(["business-units", "access-groups"], "Unknown catalog.")
+  .transform((segment) =>
+    segment === "business-units"
+      ? ("businessUnit" as const)
+      : ("accessGroup" as const),
+  );
+
+// Same characters as a user ID: Cosmos DB does not allow them.
+const entryId = z
+  .string()
+  .min(1, "ID is required.")
+  .max(255, "ID is too long.")
+  .regex(/^[^/\\?#]+$/, "Invalid ID.");
+
+const label = z
+  .string()
+  .trim()
+  .min(1, "Name is required.")
+  .max(100, "Name is too long.")
+  // Marks users who have not been given a business unit.
+  .refine(
+    (value) => value.toLowerCase() !== "unassigned",
+    "This name is reserved.",
+  );
+
+const description = z.string().trim().max(500, "Description is too long.");
+
+export const listCatalogSchema = z.object({
+  body: z.object({}).strict(),
+  params: z.object({ type: catalogType }).strict(),
+  query: z.object({}).strict(),
+});
+
+export const createCatalogEntrySchema = z.object({
+  body: z.object({ label, description: description.default("") }).strict(),
+  params: z.object({ type: catalogType }).strict(),
+  query: z.object({}).strict(),
+});
+
+export type CreateCatalogEntryBody = z.infer<
+  typeof createCatalogEntrySchema
+>["body"];
+
+export const updateCatalogEntrySchema = z.object({
+  body: z
+    .object({
+      label: label.exactOptional(),
+      description: description.exactOptional(),
+      isActive: z.boolean("isActive must be true or false.").exactOptional(),
+    })
+    .strict()
+    .refine((body) => Object.keys(body).length > 0, "Nothing to change."),
+  params: z.object({ type: catalogType, id: entryId }).strict(),
+  query: z.object({}).strict(),
+});
+
+export type UpdateCatalogEntryBody = z.infer<
+  typeof updateCatalogEntrySchema
+>["body"];
+
+export const deleteCatalogEntrySchema = z.object({
+  body: z.object({}).strict(),
+  params: z.object({ type: catalogType, id: entryId }).strict(),
   query: z.object({}).strict(),
 });

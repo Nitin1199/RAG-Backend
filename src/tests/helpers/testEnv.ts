@@ -25,6 +25,7 @@ Object.assign(process.env, {
   COSMOS_MESSAGES_CONTAINER: "messages",
   COSMOS_USERS_CONTAINER: "users",
   COSMOS_USER_AUDIT_LOGS_CONTAINER: "user-audit-logs",
+  COSMOS_ACCESS_CATALOG_CONTAINER: "access-catalog",
   LLM_MAX_OUTPUT_TOKENS: "100",
   AUTH0_DOMAIN: "test.auth0.invalid",
   AUTH0_AUDIENCE: "https://rag-api.test",

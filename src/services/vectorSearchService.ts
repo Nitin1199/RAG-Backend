@@ -5,6 +5,7 @@ import { AzureKeyCredential } from "@azure/core-auth";
 import { config } from "../config/env";
 import { logger } from "../utils/logger";
 import { generateEmbedding } from "./embeddingService";
+import type { CatalogType } from "../interfaces/accessCatalog";
 import type { UserContext } from "../interfaces/userContext";
 
 const MIN_RERANK_SCORE = 2.0;
@@ -30,6 +31,29 @@ const searchClient = new SearchClient<SearchDocument>(
   config.azureSearchIndex,
   new AzureKeyCredential(config.azureSearchAdminKey),
 );
+
+// How many indexed chunks carry a catalog value.
+export async function countIndexedChunksWith(
+  type: CatalogType,
+  id: string,
+): Promise<number> {
+  const value = `'${escapeODataValue(id)}'`;
+  const { count } = await searchClient.search("*", {
+    top: 0,
+    includeTotalCount: true,
+    filter:
+      type === "businessUnit"
+        ? `businessUnit eq ${value}`
+        : `accessGroups/any(g: g eq ${value})`,
+  });
+
+  // Unknown must not read as unused.
+  if (count === undefined) {
+    throw new Error("Azure AI Search returned no count.");
+  }
+
+  return count;
+}
 
 // --------------------------------------------------
 // Build authorization filter

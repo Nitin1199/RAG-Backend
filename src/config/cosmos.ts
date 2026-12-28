@@ -25,3 +25,6 @@ export const usersContainer: Container =
 
 export const userAuditLogsContainer: Container =
   cosmosDatabase.container(config.cosmosUserAuditLogsContainer);
+
+export const accessCatalogContainer: Container =
+  cosmosDatabase.container(config.cosmosAccessCatalogContainer);

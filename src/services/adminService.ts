@@ -2,6 +2,12 @@ import type { UserAuditAction } from "../interfaces/userAuditLog";
 import type { UserProfile } from "../interfaces/userProfile";
 import { AppError } from "../utils/AppError";
 import { userStatus } from "../utils/userStatus";
+import {
+  accessLabels,
+  accessRefusal,
+  loadCatalog,
+  type Catalog,
+} from "./accessCatalogService";
 import { buildAuditEntry, flushPendingAudit } from "./auditService";
 import {
   findUserById,
@@ -14,7 +20,9 @@ import {
 } from "./userRepository";
 
 // Explicit field list: Cosmos metadata (_etag, _rid, ...) is never returned.
-function toUserSummary(user: ListedUser) {
+function toUserSummary(user: ListedUser, catalog: Catalog) {
+  const accessGroups = user.accessGroups ?? [];
+
   return {
     userId: user.userId,
     email: user.email,
@@ -24,14 +32,18 @@ function toUserSummary(user: ListedUser) {
     isActive: user.isActive,
     status: userStatus(user),
     roles: user.roles ?? ["user"],
+    isEmployee: user.isEmployee,
+    accessGroups,
+    ...accessLabels(catalog, {
+      businessUnit: user.businessUnit,
+      accessGroups,
+    }),
   };
 }
 
-function toUserDetails(user: UserProfile) {
+function toUserDetails(user: UserProfile, catalog: Catalog) {
   return {
-    ...toUserSummary(user),
-    isEmployee: user.isEmployee,
-    accessGroups: user.accessGroups,
+    ...toUserSummary(user, catalog),
     updatedAt: user.updatedAt,
   };
 }
@@ -42,9 +54,10 @@ export async function listUsersByStatus(
   continuationToken?: string,
 ) {
   const page = await findUsersByStatus(status, limit, continuationToken);
+  const catalog = await loadCatalog();
 
   return {
-    items: page.users.map(toUserSummary),
+    items: page.users.map((user) => toUserSummary(user, catalog)),
     continuationToken: page.continuationToken,
   };
 }
@@ -61,6 +74,8 @@ interface StatusChangeRequest {
   changes: Partial<UserProfile>;
   // Why the change is not allowed for this user, if it is not.
   refusal: (user: UserProfile) => AppError | null;
+  // Loaded before the change, so that nothing can fail after it.
+  catalog: Catalog;
 }
 
 async function changeUserStatus({
@@ -71,6 +86,7 @@ async function changeUserStatus({
   condition,
   changes,
   refusal,
+  catalog,
 }: StatusChangeRequest) {
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     const previous = await findUserById(userId);
@@ -120,31 +136,35 @@ async function changeUserStatus({
 
     const auditRecorded = await flushPendingAudit(entry, requestId);
 
-    return { ...toUserDetails(user), auditRecorded };
+    return { ...toUserDetails(user, catalog), auditRecorded };
   }
 
   throw new AppError("The user was changed by another request. Try again.", 409);
 }
 
-// Only pending users can be activated. Changing the access of an active user is
-// deliberately not supported here.
-export function activatePendingUser(
+// Only pending users can be activated.
+export async function activatePendingUser(
   userId: string,
   access: UserActivation,
   performedBy: string,
   requestId: string,
 ) {
+  const catalog = await loadCatalog();
+
   return changeUserStatus({
     userId,
     performedBy,
     requestId,
+    catalog,
     action: "USER_ACTIVATED",
     condition: STATUS_CONDITIONS.pending,
     changes: { ...access, isActive: true, status: "ACTIVE" },
     refusal: (user) => {
       const status = userStatus(user);
 
-      if (status === "PENDING" && !user.isActive) return null;
+      if (status === "PENDING" && !user.isActive) {
+        return accessRefusal(catalog, access);
+      }
 
       return new AppError(
         status === "ACTIVE"
@@ -158,22 +178,25 @@ export function activatePendingUser(
 
 // Access is assigned again, and `roles` is reset so that reactivating never
 // restores administrator access.
-export function reactivateDeactivatedUser(
+export async function reactivateDeactivatedUser(
   userId: string,
   access: UserActivation,
   performedBy: string,
   requestId: string,
 ) {
+  const catalog = await loadCatalog();
+
   return changeUserStatus({
     userId,
     performedBy,
     requestId,
+    catalog,
     action: "USER_REACTIVATED",
     condition: STATUS_CONDITIONS.deactivated,
     changes: { ...access, isActive: true, status: "ACTIVE", roles: ["user"] },
     refusal: (user) =>
       userStatus(user) === "DEACTIVATED" && !user.isActive
-        ? null
+        ? accessRefusal(catalog, access)
         : new AppError("User is not deactivated.", 409),
   });
 }
@@ -192,6 +215,7 @@ export async function deactivateActiveUser(
     userId,
     performedBy,
     requestId,
+    catalog: await loadCatalog(),
     action: "USER_DEACTIVATED",
     condition: STATUS_CONDITIONS.deactivatable,
     changes: { isActive: false, status: "DEACTIVATED" },
@@ -204,5 +228,30 @@ export async function deactivateActiveUser(
         ? new AppError("Administrators cannot be deactivated here.", 403)
         : null;
     },
+  });
+}
+
+// Changes what an active user can read. `status` and `roles` are untouched, so
+// administrators may change their own.
+export async function updateActiveUserAccess(
+  userId: string,
+  access: UserActivation,
+  performedBy: string,
+  requestId: string,
+) {
+  const catalog = await loadCatalog();
+
+  return changeUserStatus({
+    userId,
+    performedBy,
+    requestId,
+    catalog,
+    action: "USER_ACCESS_UPDATED",
+    condition: STATUS_CONDITIONS.active,
+    changes: { ...access },
+    refusal: (user) =>
+      userStatus(user) === "ACTIVE"
+        ? accessRefusal(catalog, access, user)
+        : new AppError("User is not active.", 409),
   });
 }

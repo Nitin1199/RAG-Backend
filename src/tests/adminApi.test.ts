@@ -1,10 +1,16 @@
-import { cosmosError, fakeUsersContainer, userProfile } from "./helpers/fakeUsersContainer";
+import {
+  catalogEntry,
+  cosmosError,
+  fakeUsersContainer,
+  userProfile,
+} from "./helpers/fakeUsersContainer";
 
 import assert from "node:assert/strict";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, afterEach, before, beforeEach, describe, it, mock } from "node:test";
 
+import { SearchClient } from "@azure/search-documents";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 
 import app from "../app";
@@ -52,6 +58,9 @@ after(() => {
 
 beforeEach(() => {
   db = fakeUsersContainer();
+  db.catalog.add(catalogEntry("businessUnit", "Engineering"));
+  db.catalog.add(catalogEntry("accessGroup", "engineering-team"));
+  db.catalog.add(catalogEntry("accessGroup", "other"));
   db.add(userProfile("auth0|admin", { roles: ["user", "admin"] }));
   db.add(userProfile("auth0|user"));
   db.add(
@@ -223,6 +232,10 @@ describe("admin activation", () => {
         isActive: false,
         status: "PENDING",
         roles: ["user"],
+        isEmployee: false,
+        accessGroups: [],
+        businessUnitLabel: "Unassigned",
+        accessGroupLabels: [],
       },
     ]);
   });
@@ -676,6 +689,9 @@ describe("GET /api/me", () => {
       isEmployee: true,
       accessGroups: ["engineering-team"],
       roles: ["user", "admin"],
+      profile: { name: "auth0|admin", email: "auth0|admin@example.com" },
+      businessUnitLabel: "Engineering",
+      accessGroupLabels: ["engineering-team"],
     });
   });
 
@@ -714,5 +730,281 @@ describe("GET /api/admin/users?status=active", () => {
       400,
     );
     assert.equal((await list("?status=active", "auth0|user")).status, 403);
+  });
+});
+
+const asAdmin = (method: string, path: string, body?: unknown) =>
+  call(method, `/api/admin${path}`, { sub: "auth0|admin", body });
+
+// Answers the chunk count that deletion asks Azure AI Search for.
+const stubChunkCount = (count: number) =>
+  mock.method(SearchClient.prototype, "search", async () => ({ count }));
+
+// A 204 has no body, so this does not go through `call`.
+const remove = async (path: string) =>
+  (
+    await realFetch(`${baseUrl}/api/admin${path}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${await token("auth0|admin")}` },
+    })
+  ).status;
+
+describe("GET /api/admin/access-options", () => {
+  it("returns active catalog entries, sorted by label", async () => {
+    db.catalog.add(
+      catalogEntry("businessUnit", "id-2", { label: "Accounts" }),
+    );
+    db.catalog.add(
+      catalogEntry("businessUnit", "Legacy", { isActive: false }),
+    );
+
+    const { status, body } = await asAdmin("GET", "/access-options");
+
+    assert.equal(status, 200);
+    assert.deepEqual(body.data, {
+      businessUnits: [
+        { id: "id-2", label: "Accounts" },
+        { id: "Engineering", label: "Engineering" },
+      ],
+      accessGroups: [
+        { id: "engineering-team", label: "engineering-team" },
+        { id: "other", label: "other" },
+      ],
+    });
+  });
+
+  it("rejects anyone but an administrator, and query parameters", async () => {
+    const get = (sub?: string, query = "") =>
+      call("GET", `/api/admin/access-options${query}`, sub ? { sub } : {});
+
+    assert.equal((await get()).status, 401);
+    assert.equal((await get("auth0|user")).status, 403);
+    assert.equal((await get("auth0|admin", "?x=1")).status, 400);
+  });
+});
+
+describe("access catalog", () => {
+  const groups = "/catalog/access-groups";
+
+  it("creates, lists, renames and deactivates under a permanent ID", async () => {
+    const created = await asAdmin("POST", groups, { label: " Finance " });
+    assert.equal(created.status, 201);
+    const { id, label } = created.body.data;
+    assert.match(id, /^[0-9a-f-]{36}$/);
+    assert.equal(label, "Finance");
+
+    const updated = await asAdmin("PATCH", `${groups}/${id}`, {
+      label: "Accounts",
+      isActive: false,
+    });
+    assert.equal(updated.status, 200);
+    assert.equal(updated.body.data.id, id);
+
+    const { body } = await asAdmin("GET", groups);
+    const listed = body.data.items.find((e: any) => e.id === id);
+    assert.equal(listed.label, "Accounts");
+    assert.equal(listed.isActive, false);
+    assert.equal("labelKey" in listed, false);
+    assert.equal("_etag" in listed, false);
+  });
+
+  it("refuses duplicate names, ignoring case, and reserved ones", async () => {
+    const duplicate = await asAdmin("POST", groups, { label: "OTHER" });
+    const renamed = await asAdmin("PATCH", `${groups}/other`, {
+      label: "Engineering-Team",
+    });
+
+    assert.equal(duplicate.status, 409);
+    assert.equal(renamed.status, 409);
+    assert.equal(db.catalog.get("accessGroup", "other").label, "other");
+    assert.equal(
+      (await asAdmin("POST", groups, { label: "unassigned" })).status,
+      400,
+    );
+  });
+
+  it("rejects bad requests and unknown entries", async () => {
+    for (const [method, path, body] of [
+      ["GET", "/catalog/roles"],
+      ["POST", groups, { label: "" }],
+      ["POST", groups, { label: "x", id: "chosen" }],
+      ["PATCH", `${groups}/other`, {}],
+      ["PATCH", `${groups}/other`, { type: "businessUnit" }],
+    ] as const) {
+      const { status } = await asAdmin(method, path, body);
+      assert.equal(status, 400, `${method} ${path} ${JSON.stringify(body)}`);
+    }
+
+    const missing = await asAdmin("PATCH", `${groups}/nope`, { label: "x" });
+    assert.equal(missing.status, 404);
+  });
+
+  it("is for administrators only", async () => {
+    for (const [method, path, body] of [
+      ["GET", groups],
+      ["POST", groups, { label: "x" }],
+      ["PATCH", `${groups}/other`, { label: "x" }],
+      ["DELETE", `${groups}/other`],
+    ] as const) {
+      const { status } = await call(method, `/api/admin${path}`, {
+        sub: "auth0|user",
+        body,
+      });
+      assert.equal(status, 403, method);
+    }
+    assert.equal(db.catalog.get("accessGroup", "other").label, "other");
+  });
+
+  it("deletes an unused entry", async () => {
+    const search = stubChunkCount(0);
+
+    assert.equal(await remove(`${groups}/other`), 204);
+    assert.equal(db.catalog.get("accessGroup", "other"), undefined);
+    assert.deepEqual((search.mock.calls[0]!.arguments as unknown[])[1], {
+      top: 0,
+      includeTotalCount: true,
+      filter: "accessGroups/any(g: g eq 'other')",
+    });
+  });
+
+  it("refuses to delete an entry held by an active user", async () => {
+    stubChunkCount(0);
+
+    for (const path of [
+      "/catalog/business-units/Engineering",
+      `${groups}/engineering-team`,
+    ]) {
+      const { status, body } = await asAdmin("DELETE", path);
+      assert.equal(status, 409, path);
+      assert.match(body.message, /2 active user\(s\) and 0 indexed/);
+    }
+  });
+
+  it("refuses to delete an entry used by indexed documents", async () => {
+    stubChunkCount(3);
+
+    const { status, body } = await asAdmin("DELETE", `${groups}/other`);
+
+    assert.equal(status, 409);
+    assert.match(body.message, /3 indexed chunk/);
+    assert.ok(db.catalog.get("accessGroup", "other"));
+  });
+});
+
+describe("assigning catalog values", () => {
+  it("refuses unknown and inactive values", async () => {
+    db.catalog.add(catalogEntry("accessGroup", "old", { isActive: false }));
+
+    for (const change of [
+      { businessUnit: "Nowhere" },
+      { accessGroups: ["nope"] },
+      { accessGroups: ["old"] },
+    ]) {
+      const { status } = await activate("auth0|admin", "auth0|pending", {
+        ...activation,
+        ...change,
+      });
+      assert.equal(status, 400, JSON.stringify(change));
+    }
+    assert.equal(db.documents.get("auth0|pending").isActive, false);
+    assert.equal(db.auditLogs.length, 0);
+  });
+
+  it("shows the current label, while the user keeps the ID", async () => {
+    await asAdmin("PATCH", "/catalog/business-units/Engineering", {
+      label: "Platform",
+    });
+
+    const { body } = await call("GET", "/api/me", { sub: "auth0|user" });
+
+    assert.equal(body.data.businessUnit, "Engineering");
+    assert.equal(body.data.businessUnitLabel, "Platform");
+  });
+});
+
+describe("editing an active user's access", () => {
+  const edit = (target: string, body: unknown, sub = "auth0|admin") =>
+    call("PATCH", `/api/admin/users/${encodeURIComponent(target)}/access`, {
+      sub,
+      body,
+    });
+  const access = { ...activation, accessGroups: ["other"] };
+
+  it("changes access only, and audits it", async () => {
+    const { status, body } = await edit("auth0|user", access);
+
+    assert.equal(status, 200);
+    assert.deepEqual(body.data.accessGroups, ["other"]);
+    assert.deepEqual(body.data.roles, ["user"]);
+    assert.equal(body.data.status, "ACTIVE");
+    assert.equal(db.auditLogs[0].action, "USER_ACCESS_UPDATED");
+    assert.deepEqual(db.auditLogs[0].previousState.accessGroups, [
+      "engineering-team",
+    ]);
+  });
+
+  it("lets a user keep an inactive value they already hold", async () => {
+    db.catalog.add(
+      catalogEntry("accessGroup", "engineering-team", { isActive: false }),
+    );
+
+    const kept = await edit("auth0|user", {
+      ...activation,
+      accessGroups: ["engineering-team", "other"],
+    });
+
+    assert.equal(kept.status, 200);
+  });
+
+  it("refuses unknown values, inactive users and non-administrators", async () => {
+    const unknown = await edit("auth0|user", {
+      ...activation,
+      accessGroups: ["nope"],
+    });
+
+    assert.equal(unknown.status, 400);
+    assert.equal((await edit("auth0|pending", access)).status, 409);
+    assert.equal((await edit("auth0|user", access, "auth0|user")).status, 403);
+    assert.equal(db.auditLogs.length, 0);
+  });
+});
+
+describe("PATCH /api/me", () => {
+  const save = (body: unknown, sub = "auth0|user") =>
+    call("PATCH", "/api/me", { sub, body });
+
+  it("changes only the caller's own name", async () => {
+    const { status, body } = await save({ name: " Asha " });
+
+    assert.equal(status, 200);
+    assert.deepEqual(body.data, { name: "Asha" });
+    const saved = db.documents.get("auth0|user");
+    assert.equal(saved.name, "Asha");
+    assert.equal(saved.email, "auth0|user@example.com");
+    assert.equal(db.documents.get("auth0|admin").name, "auth0|admin");
+  });
+
+  it("allows clearing, and rejects the email and other fields", async () => {
+    assert.equal((await save({ name: "" })).status, 200);
+
+    for (const body of [
+      {},
+      { name: "x", email: "someone@example.com" },
+      { name: "x", roles: ["admin"] },
+      { name: "x".repeat(101) },
+    ]) {
+      assert.equal((await save(body)).status, 400, JSON.stringify(body));
+    }
+    assert.equal(
+      db.documents.get("auth0|user").email,
+      "auth0|user@example.com",
+    );
+  });
+
+  it("is refused to a user who is not active", async () => {
+    const { status } = await save({ name: "x" }, "auth0|pending");
+
+    assert.equal(status, 403);
+    assert.equal(db.documents.get("auth0|pending").name, "auth0|pending");
   });
 });

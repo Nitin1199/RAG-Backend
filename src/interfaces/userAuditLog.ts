@@ -3,7 +3,8 @@ import type { UserRole, UserStatus } from "./userProfile";
 export type UserAuditAction =
   | "USER_ACTIVATED"
   | "USER_DEACTIVATED"
-  | "USER_REACTIVATED";
+  | "USER_REACTIVATED"
+  | "USER_ACCESS_UPDATED";
 
 export interface UserAuditState {
   isActive: boolean;

@@ -1,6 +1,7 @@
 import { ErrorResponse, type PatchOperation } from "@azure/cosmos";
 
 import { usersContainer } from "../config/cosmos";
+import type { CatalogType } from "../interfaces/accessCatalog";
 import type { UserAuditLog } from "../interfaces/userAuditLog";
 import type { UserProfile } from "../interfaces/userProfile";
 import { AppError } from "../utils/AppError";
@@ -16,6 +17,8 @@ export type ListedUser = Pick<
   | "isActive"
   | "status"
   | "roles"
+  | "isEmployee"
+  | "accessGroups"
 >;
 
 export type UserActivation = Pick<
@@ -69,7 +72,7 @@ const PENDING =
 // What must be true of a user document for each status change.
 export const STATUS_CONDITIONS = {
   pending: `c.isActive = false AND ${PENDING}`,
-  // Listing only: no status change starts from it.
+  // Also the starting point for changing an active user's access.
   active: "c.isActive = true AND (NOT IS_DEFINED(c.status) OR c.status = 'ACTIVE')",
   // Includes ACTIVE with `isActive: false`, which only a hand edit produces.
   deactivated:
@@ -118,7 +121,8 @@ export async function findUsersByStatus(
     {
       query: `
         SELECT c.userId, c.email, c.name, c.businessUnit,
-               c.createdAt, c.isActive, c.status, c.roles
+               c.createdAt, c.isActive, c.status, c.roles,
+               c.isEmployee, c.accessGroups
         FROM c
         WHERE ${STATUS_CONDITIONS[status]}
         ORDER BY c.createdAt ASC
@@ -219,4 +223,36 @@ export async function findUsersWithPendingAudit(): Promise<UserAuditLog[]> {
     .fetchAll();
 
   return resources;
+}
+
+export async function countActiveUsersWith(
+  type: CatalogType,
+  id: string,
+): Promise<number> {
+  const holds =
+    type === "businessUnit"
+      ? "c.businessUnit = @id"
+      : "ARRAY_CONTAINS(c.accessGroups, @id)";
+
+  const { resources } = await usersContainer.items
+    .query<number>({
+      query: `SELECT VALUE COUNT(1) FROM c WHERE c.isActive = true AND ${holds}`,
+      parameters: [{ name: "@id", value: id }],
+    })
+    .fetchAll();
+
+  return resources[0] ?? 0;
+}
+
+// Partial update of the display fields only.
+export async function patchProfile(
+  userId: string,
+  fields: Partial<Pick<UserProfile, "name" | "email">>,
+): Promise<void> {
+  const operations: PatchOperation[] = Object.entries({
+    ...fields,
+    updatedAt: new Date().toISOString(),
+  }).map(([field, value]) => ({ op: "set", path: `/${field}`, value }));
+
+  await usersContainer.item(userId, userId).patch({ operations });
 }

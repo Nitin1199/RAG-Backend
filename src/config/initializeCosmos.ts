@@ -4,6 +4,7 @@ import {
   messagesContainer,
   usersContainer,
   userAuditLogsContainer,
+  accessCatalogContainer,
 } from "./cosmos";
 
 import { logger } from "../utils/logger";
@@ -15,6 +16,7 @@ export async function initializeCosmos(): Promise<void> {
     await messagesContainer.read();
     await usersContainer.read();
     await userAuditLogsContainer.read();
+    await accessCatalogContainer.read();
 
     logger.info("Cosmos DB connection successful");
   } catch (error) {
