@@ -3,6 +3,13 @@ import {
   cosmosError,
   fakeKnowledgeDocumentsContainer,
 } from "./helpers/fakeUsersContainer";
+import {
+  DOCX_TYPE,
+  fakeDocumentIntelligence,
+  layout,
+  makeDocx,
+  makePdf,
+} from "./helpers/documentFixtures";
 
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
@@ -93,15 +100,19 @@ const STALE = documentProcessingConfig.staleTimeoutMs + 60_000;
 function upload({
   text = "word ".repeat(500),
   extension = "txt",
+  bytes,
+  contentType,
   ...overrides
 }: Record<string, any> = {}): string {
   const documentId = randomUUID();
   const blobName = `${documentId}/v1/original.${extension}`;
-  const content = Buffer.from(text);
+  const content: Buffer = bytes ?? Buffer.from(text);
 
   storage.blobs.set(blobName, {
     content,
-    contentType: `text/${extension === "md" ? "markdown" : "plain"}; charset=utf-8`,
+    contentType:
+      contentType ??
+      `text/${extension === "md" ? "markdown" : "plain"}; charset=utf-8`,
   });
   db.add({
     documentId,
@@ -159,6 +170,146 @@ describe("successful processing", () => {
 
     assert.equal(await processKnowledgeDocument(randomUUID()), "skipped");
     assert.equal(embeddings, 0);
+  });
+});
+
+describe("PDF and DOCX processing", () => {
+  const analysis = fakeDocumentIntelligence();
+  const sections = layout([
+    { content: "Leave policy", role: "title", page: 1 },
+    { content: "Staff get twenty days.", page: 1 },
+    { content: "Carry over", role: "sectionHeading", page: 2 },
+    { content: "Five days carry over.", page: 2 },
+  ]);
+
+  beforeEach(() => analysis.reset(sections));
+
+  const pdf = (overrides: Record<string, any> = {}) =>
+    upload({
+      extension: "pdf",
+      bytes: makePdf(2),
+      contentType: "application/pdf",
+      ...overrides,
+    });
+
+  it("indexes a PDF with its access metadata and no extra fields", async () => {
+    const id = pdf({ accessLevel: "public" });
+
+    assert.equal(await processKnowledgeDocument(id), "indexed");
+
+    const chunks = [...index.values()];
+    assert.equal(record(id).status, "INDEXED");
+    assert.equal(record(id).chunkCount, chunks.length);
+    assert.equal(embeddings, chunks.length);
+    assert.deepEqual(
+      chunks.map((chunk) => chunk.id),
+      chunks.map((_, i) => `${id}-${i}`),
+    );
+    assert.match(chunks[1].content, /^Leave policy > Carry over\n/);
+    for (const chunk of chunks) {
+      assert.deepEqual(Object.keys(chunk).sort(), [
+        "accessGroups",
+        "accessLevel",
+        "businessUnit",
+        "content",
+        "contentVector",
+        "documentId",
+        "id",
+        "title",
+      ]);
+      assert.equal(chunk.businessUnit, "hr");
+      assert.equal(chunk.accessLevel, "public");
+    }
+  });
+
+  it("indexes a DOCX", async () => {
+    const id = upload({
+      extension: "docx",
+      bytes: makeDocx(["Leave policy", "Staff get twenty days."]),
+      contentType: DOCX_TYPE,
+    });
+
+    assert.equal(await processKnowledgeDocument(id), "indexed");
+    assert.ok(index.size > 0);
+  });
+
+  it("fails a DOCX the analysis did not return whole", async () => {
+    const id = upload({
+      extension: "docx",
+      bytes: makeDocx(["Leave policy", "A paragraph the service lost."]),
+      contentType: DOCX_TYPE,
+    });
+
+    assert.equal(await processKnowledgeDocument(id), "failed");
+    assert.match(record(id).errorMessage, /1 of 2 text blocks missing/);
+    assert.doesNotMatch(record(id).errorMessage, /service lost/);
+    assert.equal(embeddings, 0);
+    assert.equal(uploads, 0);
+  });
+
+  async function assertRejected(id: string, message: RegExp) {
+    assert.equal(await processKnowledgeDocument(id), "failed");
+    assert.equal(record(id).status, "FAILED");
+    assert.match(record(id).errorMessage, message);
+    assert.equal(record(id).attemptCount, 1);
+    assert.equal(embeddings, 0);
+    assert.equal(uploads, 0);
+  }
+
+  it("refuses a PDF over two pages without sending it", async () => {
+    await assertRejected(
+      pdf({ bytes: makePdf(3) }),
+      /^Extraction: The PDF has 3 pages; the limit is 2\.$/,
+    );
+    assert.equal(analysis.submitted, 0);
+  });
+
+  it("fails a PDF that was only partly analysed", async () => {
+    analysis.reset(layout([{ content: "Only the first page.", page: 1 }]));
+
+    await assertRejected(pdf(), /Only part of the document.*1 of 2 pages/);
+  });
+
+  it("records an analysis error without the service message", async () => {
+    analysis.reset(sections, {
+      status: 400,
+      body: {
+        error: {
+          code: "InvalidRequest",
+          message: "secret text from the file",
+          innererror: { code: "InvalidContent" },
+        },
+      },
+    });
+    const id = pdf();
+
+    await assertRejected(
+      id,
+      /^Extraction: Document analysis failed \(status 400, InvalidRequest, InvalidContent\)\.$/,
+    );
+  });
+
+  it("keeps the earlier version searchable if analysis fails", async () => {
+    analysis.reset(sections, { status: 400, body: {} });
+    index.set("old", { id: "old" });
+    const id = pdf({ version: 1, indexedVersion: 1, chunkCount: 1 });
+
+    await assertRejected(id, /earlier index is still searchable/);
+    assert.ok(index.has("old"));
+  });
+
+  it("releases the document if stopped during analysis", async () => {
+    const stop = new AbortController();
+    analysis.onSubmit = () => stop.abort();
+    const id = pdf();
+
+    assert.equal(
+      await processKnowledgeDocument(id, { signal: stop.signal }),
+      "released",
+    );
+    assert.equal(record(id).status, "PENDING");
+    assert.equal(record(id).attemptCount, 0);
+    assert.equal(uploads, 0);
   });
 });
 

@@ -18,7 +18,11 @@ import { AppError } from "../utils/AppError";
 import { logger } from "../utils/logger";
 import { documentFileSchema } from "../validators/documentFileValidator";
 import { downloadDocumentBlob } from "./blobStorageService";
-import { splitIntoChunks } from "./chunkingService";
+import { chunkDocument } from "./chunkingService";
+import {
+  extractDocument,
+  requiresAnalysis,
+} from "./documentExtractionService";
 import {
   ingestDocument,
   type IngestionStage,
@@ -104,7 +108,7 @@ const indexedMetadata = (document: KnowledgeDocument) => [
   document.accessGroups,
 ];
 
-async function downloadText(document: KnowledgeDocument): Promise<string> {
+async function downloadFile(document: KnowledgeDocument): Promise<Buffer> {
   const blob = await downloadDocumentBlob(document.blobName);
   const parsed = documentFileSchema.safeParse({
     originalFileName: document.originalFileName,
@@ -123,14 +127,7 @@ async function downloadText(document: KnowledgeDocument): Promise<string> {
     throw new ProcessingError("The stored file does not match the upload.");
   }
 
-  // Markdown is indexed as written. Decoding drops a byte order mark.
-  const text = new TextDecoder().decode(blob.content);
-
-  if (!text.trim()) {
-    throw new ProcessingError("The file contains no text.");
-  }
-
-  return text;
+  return blob.content;
 }
 
 // Returns false if chunks may be left in the index.
@@ -309,15 +306,33 @@ function claimedRun(claimed: KnowledgeDocument, signal?: AbortSignal) {
     }
   }
 
+  async function extract(content: Buffer) {
+    const { originalFileName } = claimed;
+
+    if (requiresAnalysis(originalFileName)) {
+      stage = "Extraction";
+      // Analysis can take minutes, so it starts with a fresh claim.
+      await renew();
+    }
+
+    try {
+      return await extractDocument(originalFileName, content, { signal });
+    } catch (error) {
+      // Stopped while waiting for the analysis, not a failure of the document.
+      if (signal?.aborted) throw new ShutdownError();
+      throw error;
+    }
+  }
+
   async function run(): Promise<ProcessingOutcome> {
     try {
       if (signal?.aborted) throw new ShutdownError();
 
-      const text = await downloadText(current);
+      const extracted = await extract(await downloadFile(current));
       const { title, businessUnit, accessLevel, accessGroups } = claimed;
 
-      chunkIds = splitIntoChunks(
-        text,
+      chunkIds = chunkDocument(
+        extracted,
         documentId,
         title,
         businessUnit,
@@ -329,7 +344,7 @@ function claimedRun(claimed: KnowledgeDocument, signal?: AbortSignal) {
       const result = await ingestDocument(
         documentId,
         title,
-        text,
+        extracted,
         businessUnit,
         accessLevel,
         accessGroups,

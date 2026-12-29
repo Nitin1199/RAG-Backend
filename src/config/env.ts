@@ -37,5 +37,9 @@ export const config = {
   azureStorageContainerName: getRequiredEnv("AZURE_STORAGE_CONTAINER_NAME"),
   llmMaxOutputTokens: parseInt(getRequiredEnv("LLM_MAX_OUTPUT_TOKENS"), 10) || 1500,
   authDomain: getRequiredEnv("AUTH0_DOMAIN"),
-  authAudience: getRequiredEnv("AUTH0_AUDIENCE")
+  authAudience: getRequiredEnv("AUTH0_AUDIENCE"),
+  documentIntelligenceEndpoint: getRequiredEnv("DOCUMENT_INTELLIGENCE_ENDPOINT"),
+  documentIntelligenceKey: getRequiredEnv("DOCUMENT_INTELLIGENCE_KEY"),
+  documentIntelligenceModelId:
+    process.env.DOCUMENT_INTELLIGENCE_MODEL_ID || "prebuilt-layout",
 };

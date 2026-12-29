@@ -1,6 +1,7 @@
 import { logger } from "../utils/logger";
 import { generateEmbedding } from "./embeddingService";
-import { splitIntoChunks } from "./chunkingService";
+import type { NormalizedDocument } from "../interfaces/normalizedDocument";
+import { chunkDocument } from "./chunkingService";
 import { assertDocumentAccess } from "./accessCatalogService";
 import { deleteDocumentChunks, uploadChunks } from "./searchDocumentService";
 
@@ -38,7 +39,7 @@ export interface IngestOptions {
 export async function ingestDocument(
   documentId: string,
   title: string,
-  text: string,
+  content: string | NormalizedDocument,
   businessUnit: string,
   accessLevel: string,
   accessGroups: string[],
@@ -49,8 +50,8 @@ export async function ingestDocument(
   await assertDocumentAccess({ businessUnit, accessLevel, accessGroups });
 
   // 1. Split document into chunks.
-  const chunks = splitIntoChunks(
-    text,
+  const chunks = chunkDocument(
+    content,
     documentId,
     title,
     businessUnit,
@@ -67,7 +68,8 @@ export async function ingestDocument(
   // 2. Generate embeddings. The index is untouched until all have succeeded.
   const documents = [];
 
-  for (const chunk of chunks) {
+  // Page numbers are not in the index schema, so they are not uploaded.
+  for (const { pageStart, pageEnd, ...chunk } of chunks) {
     await checkpoint?.("embedding");
     logger.debug({ chunkId: chunk.id }, "Generating embedding");
 

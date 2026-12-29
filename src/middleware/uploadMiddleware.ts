@@ -3,7 +3,11 @@ import type { NextFunction, Request, Response } from "express";
 import multer, { MulterError } from "multer";
 
 import { AppError } from "../utils/AppError";
-import { MAX_DOCUMENT_BYTES } from "../validators/documentFileValidator";
+import {
+  DOCUMENT_FILE_TYPES,
+  fileExtension,
+  MAX_DOCUMENT_BYTES,
+} from "../validators/documentFileValidator";
 
 const TEXT_FIELDS = 5;
 
@@ -22,6 +26,9 @@ const parseUpload = multer({
   },
 }).single("file");
 
+const tooLarge = (maxBytes: number) =>
+  new AppError(`The file is larger than ${maxBytes / (1024 * 1024)} MB.`, 413);
+
 // Messages are our own: parser errors can quote the request.
 function uploadError(error: unknown): AppError {
   if (!(error instanceof MulterError)) {
@@ -30,7 +37,7 @@ function uploadError(error: unknown): AppError {
 
   switch (error.code) {
     case "LIMIT_FILE_SIZE":
-      return new AppError("The file is larger than 1 MB.", 413);
+      return tooLarge(MAX_DOCUMENT_BYTES);
     case "LIMIT_FIELD_VALUE":
       return new AppError("A form field is too large.", 413);
     case "LIMIT_UNEXPECTED_FILE":
@@ -51,7 +58,15 @@ export function documentUploadMiddleware(
     return next(new AppError("Send the request as multipart/form-data.", 400));
   }
 
-  parseUpload(req, res, (error: unknown) =>
-    error ? next(uploadError(error)) : next(),
-  );
+  parseUpload(req, res, (error: unknown) => {
+    if (error) return next(uploadError(error));
+
+    // Multer has one limit; some types have a smaller one.
+    const extension = req.file && fileExtension(req.file.originalname);
+    const maxBytes = extension && DOCUMENT_FILE_TYPES[extension].maxBytes;
+
+    if (maxBytes && req.file!.size > maxBytes) return next(tooLarge(maxBytes));
+
+    next();
+  });
 }

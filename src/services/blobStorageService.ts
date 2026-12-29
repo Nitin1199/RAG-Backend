@@ -11,7 +11,6 @@ import {
   DOCUMENT_FILE_TYPES,
   documentFileSchema,
   fileExtension,
-  MAX_DOCUMENT_BYTES,
 } from "../validators/documentFileValidator";
 
 export interface UploadDocumentBlobInput {
@@ -48,7 +47,7 @@ export interface DownloadedDocumentBlob {
 const DOCUMENT_ID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const DOCUMENT_ID_PATTERN = new RegExp(`^${DOCUMENT_ID}$`);
 const BLOB_NAME_PATTERN = new RegExp(
-  `^${DOCUMENT_ID}/v[1-9][0-9]*/original\\.(txt|md)$`,
+  `^${DOCUMENT_ID}/v[1-9][0-9]*/original\\.(${Object.keys(DOCUMENT_FILE_TYPES).join("|")})$`,
 );
 
 function blobClient(blobName: string): BlockBlobClient {
@@ -157,6 +156,8 @@ export async function downloadDocumentBlob(
   blobName: string,
 ): Promise<DownloadedDocumentBlob> {
   const client = blobClient(blobName);
+  // The name has passed the pattern, so its extension is a known one.
+  const { maxBytes } = DOCUMENT_FILE_TYPES[fileExtension(blobName)!];
 
   try {
     const response = await client.download();
@@ -173,7 +174,7 @@ export async function downloadDocumentBlob(
       size += chunk.length;
 
       // Something other than this service may have written the blob.
-      if (size > MAX_DOCUMENT_BYTES) {
+      if (size > maxBytes) {
         throw new Error("Stored document is larger than the limit.");
       }
 

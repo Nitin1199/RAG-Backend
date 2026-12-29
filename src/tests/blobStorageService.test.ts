@@ -102,9 +102,9 @@ describe("blob storage service", () => {
 
   it("rejects invalid files before calling Azure", async () => {
     const cases: [object, RegExp][] = [
-      [{ originalFileName: "a.pdf" }, /Only \.txt and \.md/],
-      [{ originalFileName: "a.txt.exe" }, /Only \.txt and \.md/],
-      [{ originalFileName: "txt" }, /Only \.txt and \.md/],
+      [{ originalFileName: "a.pdf" }, /not a \.pdf file/],
+      [{ originalFileName: "a.txt.exe" }, /Only \.txt, \.md, \.pdf and \.docx/],
+      [{ originalFileName: "txt" }, /Only \.txt, \.md, \.pdf and \.docx/],
       [{ originalFileName: "../../a.txt" }, /invalid characters/],
       [{ originalFileName: "a\r\n.txt" }, /invalid characters/],
       [{ originalFileName: `${"a".repeat(252)}.txt` }, /too long/],

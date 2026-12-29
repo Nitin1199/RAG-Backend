@@ -253,6 +253,42 @@ describe("knowledge document upload", () => {
     assert.equal((await send({ files })).status, 202);
   });
 
+  const binary = [
+    ["pdf", "application/pdf", "%PDF-"],
+    [
+      "docx",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "PK\u0003\u0004",
+    ],
+  ] as const;
+
+  for (const [extension, type, signature] of binary) {
+    const file = (bytes: number) => ({
+      name: `policy.${extension}`,
+      type,
+      content: signature + "a".repeat(bytes - signature.length),
+    });
+
+    it(`stores a .${extension} file of exactly 4 MB`, async () => {
+      const { status, body } = await send({ files: [file(4 * 1024 * 1024)] });
+
+      assert.equal(status, 202);
+      const record = records.get(body.data.documentId);
+      assert.equal(record.contentType, type);
+      assert.ok(
+        storage.blobs.has(`${record.documentId}/v1/original.${extension}`),
+      );
+    });
+
+    it(`returns 413 for a .${extension} file over 4 MB`, async () => {
+      await assertRejected(
+        { files: [file(4 * 1024 * 1024 + 1)] },
+        413,
+        /4 MB/,
+      );
+    });
+  }
+
   it("lets an administrator upload for another business unit", async () => {
     const { status, body } = await send({
       fields: {
@@ -349,7 +385,8 @@ describe("knowledge document upload", () => {
     await assertRejected({ files: [] }, 400, /file is required/i);
 
     const cases: [Partial<FilePart>, RegExp][] = [
-      [{ name: "policy.pdf" }, /Only .txt and .md/],
+      [{ name: "policy.rtf" }, /Only .txt, .md, .pdf and .docx/],
+      [{ name: "policy.pdf", type: "application/pdf" }, /not a .pdf file/],
       [{ type: "application/pdf" }, /content type/],
       [{ content: "" }, /empty/],
       [{ content: new Uint8Array([0xff, 0xfe, 0x41]) }, /UTF-8/],

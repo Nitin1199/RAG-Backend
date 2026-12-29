@@ -32,4 +32,6 @@ Object.assign(process.env, {
   LLM_MAX_OUTPUT_TOKENS: "100",
   AUTH0_DOMAIN: "test.auth0.invalid",
   AUTH0_AUDIENCE: "https://rag-api.test",
+  DOCUMENT_INTELLIGENCE_ENDPOINT: dummy,
+  DOCUMENT_INTELLIGENCE_KEY: "test",
 });
