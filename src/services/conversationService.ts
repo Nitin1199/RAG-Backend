@@ -76,12 +76,39 @@ export async function getConversation(
 
   return {
     ...conversation,
-    messages,
+    messages: messages.map(
+      ({ requestHash: _requestHash, truncated: _truncated, ...message }) =>
+        message,
+    ),
   };
 }
 
 /**
- * Add a message to an owned conversation.
+ * Fails with 404 unless the conversation exists and belongs to the user.
+ */
+export async function assertOwnsConversation(
+  conversationId: string,
+  userId: string,
+): Promise<void> {
+  if (!(await conversationRepository.findById(conversationId, userId))) {
+    throw new AppError("Conversation not found.", 404);
+  }
+}
+
+/**
+ * Find one message by ID. The caller must have checked that the conversation
+ * belongs to the user.
+ */
+export async function findMessage(
+  conversationId: string,
+  id: string,
+): Promise<ConversationMessage | null> {
+  return messageRepository.findById(conversationId, id);
+}
+
+/**
+ * Add a message to an owned conversation. With `fields.id`, a message already
+ * stored under that ID is returned instead of a second one being added.
  */
 export async function addMessage(
   conversationId: string,
@@ -89,6 +116,7 @@ export async function addMessage(
   role: MessageRole,
   content: string,
   sources?: MessageSource[],
+  fields?: messageRepository.MessageFields,
 ): Promise<ConversationMessage> {
   const conversation = await conversationRepository.findById(
     conversationId,
@@ -99,19 +127,41 @@ export async function addMessage(
     throw new AppError("Conversation not found.", 404);
   }
 
-  const message = await messageRepository.create(
-    conversationId,
-    userId,
-    role,
-    content,
-    sources,
-  );
+  let message: ConversationMessage;
+
+  try {
+    message = await messageRepository.create(
+      conversationId,
+      userId,
+      role,
+      content,
+      sources,
+      fields,
+    );
+  } catch (error: any) {
+    const existing =
+      error?.code === 409 && fields?.id
+        ? await messageRepository.findById(conversationId, fields.id)
+        : null;
+
+    if (!existing) {
+      throw error;
+    }
+
+    // Activity was recorded when it was first saved, unless that step failed,
+    // which shows as a first question that left no title.
+    if (role !== "user" || conversation.title) {
+      return existing;
+    }
+
+    message = existing;
+  }
 
   // Title: derived once from the first user question, never overwritten.
   // The repository enforces "only if not set" atomically on the server.
   const title =
     role === "user" && !conversation.title
-      ? generateConversationTitle(content)
+      ? generateConversationTitle(message.content)
       : null;
 
   // One partial update bumps updatedAt (and sets the title when needed).

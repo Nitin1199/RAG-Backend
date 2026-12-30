@@ -18,7 +18,18 @@ export const chatSchema = z.object({
     conversationId: z
       .uuid("Invalid conversation ID.")
       .optional(),
-  }).strict(),
+
+    // The same for every retry of one question.
+    idempotencyKey: z
+      .uuid("Invalid idempotency key.")
+      .optional(),
+  }).strict().refine(
+    (body) => !body.idempotencyKey || body.conversationId,
+    {
+      path: ["conversationId"],
+      message: "A conversation ID is required with an idempotency key.",
+    },
+  ),
 
   params: z.object({}).strict(),
   query: z.object({}).strict(),

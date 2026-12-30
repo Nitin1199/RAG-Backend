@@ -7,7 +7,7 @@ import { AppError } from "../utils/AppError";
 
 export const chatController = asyncHandler(
   async (req: Request, res: Response) => {
-    const { question, conversationId } = req.body;
+    const { question, conversationId, idempotencyKey } = req.body;
 
     const userContext = req.user;
 
@@ -36,6 +36,7 @@ export const chatController = asyncHandler(
       userContext,
       conversationId,
       String(req.id),
+      idempotencyKey,
     );
 
     return res.status(200).json({

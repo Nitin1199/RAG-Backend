@@ -1,10 +1,19 @@
-import { searchDocuments } from "./vectorSearchService";
+import {
+  canAccessDocuments,
+  searchDocuments,
+} from "./vectorSearchService";
 import { contextualizeQuestion, generateLLMResponse } from "./llmService";
+import { piiService, PiiServiceError, type PiiCategory } from "./piiService";
+import { redactPii } from "./piiRedaction";
+import { config } from "../config/env";
 import { logger } from "../utils/logger";
+import { describeError } from "../utils/safeError";
 
 import {
   createConversation,
   addMessage,
+  assertOwnsConversation,
+  findMessage,
   getRecentMessages,
 } from "./conversationService";
 
@@ -19,29 +28,208 @@ import {
   estimateTokens,
 } from "../utils/contextBudget";
 
+import { submissionFor } from "../utils/submission";
+import { AppError } from "../utils/AppError";
+
 import { RAG_SYSTEM_PROMPT } from "../prompts/ragPrompt";
 
 import type { UserContext } from "../interfaces/userContext";
+import type { ConversationMessage } from "../interfaces/message";
+
+// --------------------------------------------------
+// PII detection and redaction
+// --------------------------------------------------
+
+// Informational only: returns nothing, so it cannot change the question, and
+// never throws, so a failed detection does not stop the chat (fail open).
+async function detectQuestionPii(
+  question: string,
+  requestId?: string,
+): Promise<void> {
+  const requestLogger = logger.child({ requestId });
+
+  try {
+    const { entities } = await piiService.processText(question, requestId);
+
+    if (entities.length === 0) return;
+
+    // Counts only. Never the matched text or its position.
+    const categoryCounts: Partial<Record<PiiCategory, number>> = {};
+
+    for (const { category } of entities) {
+      categoryCounts[category] = (categoryCounts[category] ?? 0) + 1;
+    }
+
+    requestLogger.info(
+      { entityCount: entities.length, categoryCounts },
+      "[RAG] PII detected in question",
+    );
+  } catch (error) {
+    // The service has already logged the details of its own errors.
+    requestLogger.warn(
+      {
+        provider: "azure-ai-language",
+        ...(error instanceof PiiServiceError
+          ? { kind: error.kind }
+          : { kind: "unexpected", err: describeError(error) }),
+      },
+      "[RAG] PII detection failed; continuing with the original question",
+    );
+  }
+}
+
+// Shared by every Azure call that redacts one request.
+const REDACTION_DEADLINE_MS = 30_000;
+
+// For one request: identical texts are sent to Azure once. Throws if a text
+// cannot be redacted (fail closed).
+function createRedactor(requestId?: string) {
+  const redacted = new Map<string, string>();
+  const deadline = AbortSignal.timeout(REDACTION_DEADLINE_MS);
+
+  return async (text: string): Promise<string> => {
+    let result = redacted.get(text);
+
+    if (result === undefined) {
+      const { entities } = await piiService.processText(
+        text,
+        requestId,
+        deadline,
+      );
+      result = redactPii(text, entities);
+      redacted.set(text, result);
+    }
+
+    return result;
+  };
+}
+
+// Copies for the prompts; the stored messages are not changed. One at a time,
+// so that the first failure stops the request and Azure is not flooded.
+async function redactHistory(
+  history: ConversationMessage[],
+  redact: (text: string) => Promise<string>,
+): Promise<ConversationMessage[]> {
+  const redacted: ConversationMessage[] = [];
+
+  for (const message of history) {
+    redacted.push({ ...message, content: await redact(message.content) });
+  }
+
+  return redacted;
+}
 
 // --------------------------------------------------
 // RAG service
 // --------------------------------------------------
 
 export async function askQuestion(
-  question: string,
+  originalQuestion: string,
   userContext: UserContext,
   conversationId?: string,
   requestId?: string,
+  idempotencyKey?: string,
 ) {
   const requestLogger = logger.child({ requestId });
 
-  if (!question.trim()) {
+  if (!originalQuestion.trim()) {
     throw new Error("Question cannot be empty.");
   }
 
   if (!userContext) {
     throw new Error("User context is required.");
   }
+
+  // What an earlier attempt with the same key has already stored.
+  const submission = idempotencyKey
+    ? submissionFor(idempotencyKey, originalQuestion)
+    : undefined;
+  let earlierQuestion: ConversationMessage | null = null;
+
+  const assertSameQuestion = (stored: ConversationMessage) => {
+    if (submission && stored.requestHash !== submission.requestHash) {
+      throw new AppError(
+        "This idempotency key was already used for a different question.",
+        409,
+        true,
+        "IDEMPOTENCY_KEY_REUSED",
+      );
+    }
+  };
+
+  // A stored answer is built from its sources, so it is returned only while the
+  // user may still read every one of them; otherwise none of it is.
+  const assertMayRead = async (stored: ConversationMessage) => {
+    const documentIds = (stored.sources ?? []).map(
+      (source) => source.documentId,
+    );
+
+    if (!(await canAccessDocuments(documentIds, userContext))) {
+      throw new AppError(
+        "You no longer have access to the documents behind this answer.",
+        403,
+        true,
+        "ANSWER_ACCESS_REVOKED",
+      );
+    }
+  };
+
+  if (submission) {
+    if (!conversationId) {
+      throw new AppError("An idempotency key needs a conversation ID.", 400);
+    }
+
+    // Checked here too, not only by the caller: messages are read by
+    // conversation ID alone.
+    await assertOwnsConversation(conversationId, userContext.userId);
+
+    earlierQuestion = await findMessage(
+      conversationId,
+      submission.userMessageId,
+    );
+
+    if (earlierQuestion) {
+      assertSameQuestion(earlierQuestion);
+
+      const answered = await findMessage(
+        conversationId,
+        submission.assistantMessageId,
+      );
+
+      // Already complete: nothing is generated or stored again.
+      if (answered) {
+        await assertMayRead(answered);
+
+        requestLogger.info({ conversationId }, "[RAG] Returning stored answer");
+
+        return {
+          conversationId,
+          question: earlierQuestion.content,
+          userMessageId: earlierQuestion.id,
+          assistantMessageId: answered.id,
+          answer: answered.content,
+          sources: answered.sources ?? [],
+          usage: undefined,
+          model: undefined,
+          durationMs: undefined,
+          truncated: answered.truncated ?? false,
+        };
+      }
+    }
+  }
+
+  // Before the question is stored or sent anywhere else.
+  if (config.pii.mode === "detect") {
+    await detectQuestionPii(originalQuestion, requestId);
+  }
+
+  const redact =
+    config.pii.mode === "redact" ? createRedactor(requestId) : undefined;
+
+  // Everything below uses this. In redact mode the original is not used again.
+  // A retry continues with the question as the first attempt stored it.
+  const text = earlierQuestion?.content ?? originalQuestion;
+  const question = redact ? await redact(text) : text;
 
   // 1. Resolve the conversation.
   let activeConversationId = conversationId;
@@ -64,7 +252,23 @@ export async function askQuestion(
     20,
   );
 
-  const history = selectConversationHistory(storedHistory);
+  // A retry's history is what came before its question.
+  const earlierHistory = submission
+    ? storedHistory.filter(
+        (message) =>
+          message.id !== submission.userMessageId &&
+          message.id !== submission.assistantMessageId &&
+          (!earlierQuestion || message.createdAt < earlierQuestion.createdAt),
+      )
+    : storedHistory;
+
+  const selectedHistory = selectConversationHistory(earlierHistory);
+
+  // Stored messages can predate redact mode. Done before the question is saved,
+  // so that a failure leaves no unanswered message behind.
+  const history = redact
+    ? await redactHistory(selectedHistory, redact)
+    : selectedHistory;
 
   requestLogger.info(
     {
@@ -75,8 +279,60 @@ export async function askQuestion(
     "[RAG] Conversation history selected",
   );
 
-  // 3. Store the current user question.
-  await addMessage(activeConversationId, userContext.userId, "user", question);
+  // 3. Store the current user question, unless an earlier attempt did.
+  const userMessage = await addMessage(
+    activeConversationId,
+    userContext.userId,
+    "user",
+    question,
+    undefined,
+    submission && {
+      id: submission.userMessageId,
+      requestHash: submission.requestHash,
+    },
+  );
+
+  // A concurrent request may have stored this key first.
+  assertSameQuestion(userMessage);
+
+  // Lets the client show the question as stored, under the stored ID.
+  const storedQuestion = {
+    question: userMessage.content,
+    userMessageId: userMessage.id,
+  };
+
+  // Returns the answer that is stored, which is a concurrent request's if that
+  // one finished first.
+  const saveAnswer = async (
+    answer: string,
+    sources?: ConversationMessage["sources"],
+    truncated = false,
+  ) => {
+    const stored = await addMessage(
+      activeConversationId,
+      userContext.userId,
+      "assistant",
+      answer,
+      sources,
+      submission && { id: submission.assistantMessageId, truncated },
+    );
+
+    // A concurrent request's answer may rest on documents that this request
+    // was not given.
+    const given = new Set(sources?.map((source) => source.documentId));
+    const isOwn =
+      stored.content === answer &&
+      (stored.sources ?? []).every((source) => given.has(source.documentId));
+
+    if (submission && !isOwn) await assertMayRead(stored);
+
+    return {
+      assistantMessageId: stored.id,
+      answer: stored.content,
+      sources: stored.sources ?? [],
+      truncated: stored.truncated ?? truncated,
+    };
+  };
 
   try {
     requestLogger.info("[RAG] Step 1: Retrieving relevant documents...");
@@ -89,13 +345,8 @@ export async function askQuestion(
 
       searchQuery = await contextualizeQuestion(question, history, requestId);
 
-      requestLogger.debug(
-        {
-          originalQuestion: question,
-          contextualizedQuery: searchQuery,
-        },
-        "[RAG] Question contextualized",
-      );
+      // Neither question is logged.
+      requestLogger.debug("[RAG] Question contextualized");
     }
 
     // 5. Retrieve only documents authorized for this user.
@@ -116,21 +367,13 @@ export async function askQuestion(
       const answer =
         "I couldn't find relevant information in the knowledge base.";
 
-      await addMessage(
-        activeConversationId,
-        userContext.userId,
-        "assistant",
-        answer,
-      );
-
       return {
         conversationId: activeConversationId,
-        answer,
-        sources: [],
+        ...storedQuestion,
+        ...(await saveAnswer(answer)),
         usage: undefined,
         model: undefined,
         durationMs: undefined,
-        truncated: false,
       };
     }
 
@@ -189,21 +432,13 @@ export async function askQuestion(
       const answer =
         "I couldn't fit the retrieved information within the available context budget.";
 
-      await addMessage(
-        activeConversationId,
-        userContext.userId,
-        "assistant",
-        answer,
-      );
-
       return {
         conversationId: activeConversationId,
-        answer,
-        sources: [],
+        ...storedQuestion,
+        ...(await saveAnswer(answer)),
         usage: undefined,
         model: undefined,
         durationMs: undefined,
-        truncated: false,
       };
     }
 
@@ -233,7 +468,7 @@ export async function askQuestion(
       </retrieved_documents>
     `;
 
-    // 13. Generate answer using the original question
+    // 13. Generate answer using the question (redacted in redact mode)
     // and authorized, budget-selected context.
     requestLogger.info("[RAG] Step 2: Generating answer using LLM...");
 
@@ -249,12 +484,10 @@ export async function askQuestion(
     }));
 
     // 15. Store the generated assistant response with its sources.
-    await addMessage(
-      activeConversationId,
-      userContext.userId,
-      "assistant",
+    const saved = await saveAnswer(
       llmResponse.answer,
       sources,
+      llmResponse.truncated ?? false,
     );
 
     requestLogger.info(
@@ -270,15 +503,17 @@ export async function askQuestion(
     // 16. Return answer, sources and conversation ID.
     return {
       conversationId: activeConversationId,
-      answer: llmResponse.answer,
-      sources,
+      ...storedQuestion,
+      ...saved,
       usage: llmResponse.usage,
       model: llmResponse.model,
       durationMs: llmResponse.durationMs,
-      truncated: llmResponse.truncated ?? false,
     };
   } catch (error) {
-    requestLogger.error({ err: error }, "[RAG] Question processing failed");
+    requestLogger.error(
+      { err: describeError(error) },
+      "[RAG] Question processing failed",
+    );
 
     throw error;
   }

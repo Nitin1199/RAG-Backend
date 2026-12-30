@@ -1,6 +1,7 @@
 import OpenAI from "openai";
 import { config } from "../config/env";
 import { logger } from "../utils/logger";
+import { describeError } from "../utils/safeError";
 import type { ConversationMessage } from "../interfaces/message";
 import { RAG_SYSTEM_PROMPT } from "../prompts/ragPrompt";
 
@@ -9,6 +10,8 @@ const client = new OpenAI({
   apiKey: config.openRouterApiKey,
   timeout: 90_000,
   maxRetries: 2,
+  // Ignores OPENAI_LOG: at "debug" the SDK prints request bodies.
+  logLevel: "warn",
 });
 
 export interface OpenRouterUsage {
@@ -219,7 +222,10 @@ Please answer the question using the retrieved context.
       truncated: false,
     };
   } catch (error: unknown) {
-    requestLogger.error({ err: error }, "OpenRouter request failed");
+    requestLogger.error(
+      { err: describeError(error) },
+      "OpenRouter request failed",
+    );
 
     throw error;
   }

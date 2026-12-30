@@ -34,4 +34,9 @@ Object.assign(process.env, {
   AUTH0_AUDIENCE: "https://rag-api.test",
   DOCUMENT_INTELLIGENCE_ENDPOINT: dummy,
   DOCUMENT_INTELLIGENCE_KEY: "test",
+  // Set even though off, so dotenv does not take them from .env.
+  PII_MODE: "off",
+  LANGUAGE_ENDPOINT: dummy,
+  LANGUAGE_KEY: "test",
+  IDEMPOTENCY_HMAC_SECRET: "test-idempotency-secret-0123456789abcdef",
 });

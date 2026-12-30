@@ -6,6 +6,8 @@ import { logger } from "../utils/logger";
 const client = new OpenAI({
   baseURL: `${config.foundryEndpoint.replace(/\/$/, "")}/openai/v1/`,
   apiKey: config.foundryApiKey,
+  // Ignores OPENAI_LOG: at "debug" the SDK prints request bodies.
+  logLevel: "warn",
 });
 
 export async function generateEmbedding(

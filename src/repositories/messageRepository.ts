@@ -9,15 +9,41 @@ import type {
 
 const MAX_HISTORY_MESSAGES = 10;
 
+export type MessageFields = Partial<
+  Pick<ConversationMessage, "id" | "requestHash" | "truncated">
+>;
+
+// A point read within the conversation's partition.
+export async function findById(
+  conversationId: string,
+  id: string,
+): Promise<ConversationMessage | null> {
+  try {
+    const { resource } = await messagesContainer
+      .item(id, conversationId)
+      .read<ConversationMessage>();
+
+    return resource ?? null;
+  } catch (error: any) {
+    if (error.code === 404) {
+      return null;
+    }
+
+    throw error;
+  }
+}
+
 export async function create(
   conversationId: string,
   userId: string,
   role: MessageRole,
   content: string,
   sources?: MessageSource[],
+  fields?: MessageFields,
 ): Promise<ConversationMessage> {
   const message: ConversationMessage = {
-    id: randomUUID(),
+    ...fields,
+    id: fields?.id ?? randomUUID(),
     conversationId,
     userId,
     role,

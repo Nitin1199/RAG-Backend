@@ -10,6 +10,8 @@ const client = new OpenAI({
 
   timeout: 90_000,
   maxRetries: 2,
+  // Ignores OPENAI_LOG: at "debug" the SDK prints request bodies.
+  logLevel: "warn",
 });
 
 export async function contextualizeAzureQuestion(

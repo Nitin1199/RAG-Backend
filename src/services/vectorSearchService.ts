@@ -108,6 +108,36 @@ function buildAuthorizationFilter(userContext: UserContext): string {
   return `businessUnit eq '${businessUnit}' and ${permissionFilter}`;
 }
 
+// Whether the user could retrieve each of these documents now. The same filter
+// as retrieval, applied to the index as it is now, so a document that was
+// removed, moved or restricted since is refused. Search errors are thrown.
+export async function canAccessDocuments(
+  documentIds: string[],
+  userContext: UserContext,
+): Promise<boolean> {
+  const filter = buildAuthorizationFilter(userContext);
+
+  const allowed = await Promise.all(
+    [...new Set(documentIds)].map(async (documentId) => {
+      if (!documentId) return false;
+
+      const { results } = await searchClient.search("*", {
+        filter: `documentId eq '${escapeODataValue(documentId)}' and ${filter}`,
+        select: ["documentId"],
+        top: 1,
+      });
+
+      for await (const { document } of results) {
+        if (document.documentId === documentId) return true;
+      }
+
+      return false;
+    }),
+  );
+
+  return allowed.every(Boolean);
+}
+
 function deduplicateChunks<T extends { document: { id: string } }>(
   matches: T[],
 ): { uniqueMatches: T[]; duplicatesRemoved: number } {

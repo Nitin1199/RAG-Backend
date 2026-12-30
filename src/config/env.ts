@@ -1,6 +1,9 @@
 
 import "dotenv/config";
 
+import { loadIdempotencySecret } from "./idempotency";
+import { loadPiiConfig } from "./pii";
+
 function getRequiredEnv(name: string): string {
   const value = process.env[name];
 
@@ -42,4 +45,6 @@ export const config = {
   documentIntelligenceKey: getRequiredEnv("DOCUMENT_INTELLIGENCE_KEY"),
   documentIntelligenceModelId:
     process.env.DOCUMENT_INTELLIGENCE_MODEL_ID || "prebuilt-layout",
+  pii: loadPiiConfig(process.env),
+  idempotencyHmacSecret: loadIdempotencySecret(process.env),
 };

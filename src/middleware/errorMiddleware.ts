@@ -2,6 +2,7 @@ import type { Request, Response, NextFunction } from "express";
 import { AppError } from "../utils/AppError";
 import { logger } from "../utils/logger";
 import { redactPath } from "../utils/redactPath";
+import { describeError } from "../utils/safeError";
 
 // Set by express.json() for a bad request body (invalid JSON, too large, ...).
 // Such errors carry the body, and their messages can quote it.
@@ -16,16 +17,6 @@ function bodyErrorStatus(error: Error): number | undefined {
     : undefined;
 }
 
-// Allowlist: errors can also carry request bodies, headers and documents.
-function toLogError(error: Error) {
-  const { name, message, stack } = error;
-  const { code, type } = error as { code?: unknown; type?: unknown };
-
-  return bodyErrorStatus(error)
-    ? { name, type }
-    : { name, message, stack, code };
-}
-
 export function errorMiddleware(
   error: Error,
   req: Request,
@@ -34,6 +25,7 @@ export function errorMiddleware(
 ) {
   let statusCode = 500;
   let message = "Internal server error.";
+  let code: string | undefined;
 
   const bodyStatus = bodyErrorStatus(error);
 
@@ -43,6 +35,7 @@ export function errorMiddleware(
   } else if (error instanceof AppError) {
     statusCode = error.statusCode;
     message = error.isOperational ? error.message : "Internal server error.";
+    code = error.isOperational ? error.code : undefined;
   }
 
   const logData = {
@@ -50,7 +43,7 @@ export function errorMiddleware(
     method: req.method,
     path: redactPath(req.originalUrl),
     statusCode,
-    err: toLogError(error),
+    err: describeError(error),
   };
 
   if (statusCode >= 500) {
@@ -65,6 +58,7 @@ export function errorMiddleware(
 
   res.status(statusCode).json({
     success: false,
+    ...(code && { code }),
     message,
     errors: [],
   });
