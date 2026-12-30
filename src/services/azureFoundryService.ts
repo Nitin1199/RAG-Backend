@@ -2,7 +2,7 @@ import OpenAI from "openai";
 import { config } from "../config/env";
 import { logger } from "../utils/logger";
 import type { ConversationMessage } from "./conversationService";
-import { RAG_SYSTEM_PROMPT } from "../prompts/ragPrompt";
+import { RAG_SYSTEM_PROMPT, type Prompt } from "../prompts/ragPrompt";
 
 const client = new OpenAI({
   baseURL: `${config.foundryEndpoint.replace(/\/$/, "")}/openai/v1/`,
@@ -69,18 +69,23 @@ ${question}
   return rewrittenQuery;
 }
 
-export async function generateRagResponse(question: string, context: string) {
+export async function generateRagResponse(
+  question: string,
+  context: string,
+  // Replaces the document-grounded prompt.
+  prompt?: Prompt,
+) {
   const response = await client.chat.completions.create({
     model: config.foundryDeployment,
 
     messages: [
       {
         role: "system",
-        content: RAG_SYSTEM_PROMPT,
+        content: prompt?.system ?? RAG_SYSTEM_PROMPT,
       },
       {
         role: "user",
-        content: `
+        content: prompt?.user ?? `
           QUESTION:
             ${question}
 

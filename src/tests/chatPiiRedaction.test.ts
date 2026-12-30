@@ -269,9 +269,10 @@ describe("chat PII mode redact", () => {
 });
 
 describe("chat response message fields", () => {
-  // No documents found, and documents too large for the context budget.
-  const fixedAnswers: [string, object[]][] = [
-    ["no documents are found", []],
+  // No documents found (answered from the conversation), and documents too
+  // large for the context budget (a fixed answer).
+  const answers: [string, object[], number][] = [
+    ["no documents are found", [], 1],
     [
       "no documents fit",
       [
@@ -285,16 +286,17 @@ describe("chat response message fields", () => {
           rerankerScore: 3,
         },
       ],
+      0,
     ],
   ];
 
-  for (const [name, results] of fixedAnswers) {
+  for (const [name, results, modelCalls] of answers) {
     it(`identify the saved messages when ${name}`, async () => {
       mock.method(SearchClient.prototype, "search", async () => ({ results }));
 
       const response = await ask();
 
-      assert.equal(completions.length, 0);
+      assert.equal(completions.length, modelCalls);
       assert.equal(response.question, redacted);
       assert.deepEqual(
         [response.userMessageId, response.assistantMessageId],

@@ -1,8 +1,14 @@
+import { searchDocuments } from "./vectorSearchService";
 import {
-  canAccessDocuments,
-  searchDocuments,
-} from "./vectorSearchService";
-import { contextualizeQuestion, generateLLMResponse } from "./llmService";
+  contextualizeQuestion,
+  generateConversationResponse,
+  generateLLMResponse,
+} from "./llmService";
+import {
+  filterReadableHistory,
+  findRestrictedSince,
+  isReadable,
+} from "./answerAccessService";
 import { piiService, PiiServiceError, type PiiCategory } from "./piiService";
 import { redactPii } from "./piiRedaction";
 import { config } from "../config/env";
@@ -157,14 +163,16 @@ export async function askQuestion(
     }
   };
 
-  // A stored answer is built from its sources, so it is returned only while the
-  // user may still read every one of them; otherwise none of it is.
+  // A stored answer can rest on its own sources and on those of earlier answers,
+  // so it is returned only while the user may still read every one of them.
   const assertMayRead = async (stored: ConversationMessage) => {
-    const documentIds = (stored.sources ?? []).map(
-      (source) => source.documentId,
+    const since = await findRestrictedSince(
+      stored.conversationId,
+      userContext,
+      [stored],
     );
 
-    if (!(await canAccessDocuments(documentIds, userContext))) {
+    if (!isReadable(stored, since)) {
       throw new AppError(
         "You no longer have access to the documents behind this answer.",
         403,
@@ -264,16 +272,24 @@ export async function askQuestion(
 
   const selectedHistory = selectConversationHistory(earlierHistory);
 
+  // Before any model sees it: query rewriting, and both ways of answering.
+  const readableHistory = await filterReadableHistory(
+    selectedHistory,
+    activeConversationId,
+    userContext,
+  );
+
   // Stored messages can predate redact mode. Done before the question is saved,
   // so that a failure leaves no unanswered message behind.
   const history = redact
-    ? await redactHistory(selectedHistory, redact)
-    : selectedHistory;
+    ? await redactHistory(readableHistory, redact)
+    : readableHistory;
 
   requestLogger.info(
     {
       storedMessages: storedHistory.length,
       selectedMessages: history.length,
+      withheldMessages: selectedHistory.length - readableHistory.length,
       estimatedTokens: estimateHistoryTokens(history),
     },
     "[RAG] Conversation history selected",
@@ -362,18 +378,26 @@ export async function askQuestion(
       "[RAG] Retrieved authorized chunks",
     );
 
-    // 6. Handle cases where no relevant documents are found.
+    // 6. With no relevant documents, answer from the conversation alone. No
+    // sources are stored; later access checks use those of earlier answers.
     if (searchResults.length === 0) {
-      const answer =
-        "I couldn't find relevant information in the knowledge base.";
+      const response = await generateConversationResponse(
+        question,
+        history,
+        requestId,
+      );
 
       return {
         conversationId: activeConversationId,
         ...storedQuestion,
-        ...(await saveAnswer(answer)),
-        usage: undefined,
-        model: undefined,
-        durationMs: undefined,
+        ...(await saveAnswer(
+          response.answer,
+          undefined,
+          response.truncated ?? false,
+        )),
+        usage: response.usage,
+        model: response.model,
+        durationMs: response.durationMs,
       };
     }
 

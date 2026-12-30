@@ -92,6 +92,28 @@ export async function findRecentByConversation(
   return resources.reverse();
 }
 
+// What every answer in the conversation cites, however old the answer is.
+export async function findAnswerSources(
+  conversationId: string,
+): Promise<ConversationMessage[]> {
+  const query = {
+    query: `
+      SELECT c.id, c.role, c.sources, c.createdAt
+      FROM c
+      WHERE c.conversationId = @conversationId AND c.role = 'assistant'
+    `,
+    parameters: [{ name: "@conversationId", value: conversationId }],
+  };
+
+  const { resources } = await messagesContainer.items
+    .query<ConversationMessage>(query, {
+      partitionKey: conversationId,
+    })
+    .fetchAll();
+
+  return resources;
+}
+
 // Deleting in bounded batches avoids firing thousands of requests at once
 // (which would trigger 429 throttling) for very long conversations.
 const DELETE_BATCH_SIZE = 20;

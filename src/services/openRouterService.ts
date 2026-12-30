@@ -3,7 +3,7 @@ import { config } from "../config/env";
 import { logger } from "../utils/logger";
 import { describeError } from "../utils/safeError";
 import type { ConversationMessage } from "../interfaces/message";
-import { RAG_SYSTEM_PROMPT } from "../prompts/ragPrompt";
+import { RAG_SYSTEM_PROMPT, type Prompt } from "../prompts/ragPrompt";
 
 const client = new OpenAI({
   baseURL: config.openRouterBaseUrl,
@@ -111,6 +111,8 @@ export async function generateOpenRouterResponse(
   question: string,
   context: string,
   requestId?: string,
+  // Replaces the document-grounded prompt.
+  prompt?: Prompt,
 ): Promise<OpenRouterResponse> {
   const requestLogger = logger.child({
     requestId,
@@ -119,9 +121,9 @@ export async function generateOpenRouterResponse(
 
   requestLogger.debug("Sending RAG request");
 
-  const systemPrompt = RAG_SYSTEM_PROMPT;
+  const systemPrompt = prompt?.system ?? RAG_SYSTEM_PROMPT;
 
-  const userPrompt = `
+  const userPrompt = prompt?.user ?? `
 Retrieved Context:
 ------------------
 ${context}
