@@ -69,7 +69,7 @@ export const getConversationController = asyncHandler(
 
     const conversation = await getConversation(
       req.params.id,
-      userContext.userId,
+      userContext,
     );
 
     if (!conversation) {

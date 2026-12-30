@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 
 import { askQuestion } from "../services/ragService";
-import { getConversation } from "../services/conversationService";
+import { assertOwnsConversation } from "../services/conversationService";
 import { asyncHandler } from "../utils/asyncHandler";
 import { AppError } from "../utils/AppError";
 
@@ -21,14 +21,7 @@ export const chatController = asyncHandler(
 
     // Verify that the conversation belongs to the current user.
     if (conversationId) {
-      const conversation = await getConversation(
-        conversationId,
-        userContext.userId,
-      );
-
-      if (!conversation) {
-        throw new AppError("Conversation not found.", 404);
-      }
+      await assertOwnsConversation(conversationId, userContext.userId);
     }
 
     const response = await askQuestion(

@@ -19,6 +19,14 @@ import { generateConversationTitle } from "../utils/conversationTitle";
 
 const userA = `test-${randomUUID()}`;
 const userB = `test-${randomUUID()}`;
+
+// Reading a conversation checks the reader's document access.
+const asReader = (userId: string) => ({
+  userId,
+  businessUnit: "Engineering",
+  isEmployee: true,
+  accessGroups: [],
+});
 const created: Array<{ id: string; userId: string }> = [];
 
 let failures = 0;
@@ -78,23 +86,23 @@ async function run() {
 
   console.log("\nCreate + titles + updatedAt");
   const first = await newConversation(userA);
-  check("new conversation has no title", (await getConversation(first.id, userA))?.title === undefined);
+  check("new conversation has no title", (await getConversation(first.id, asReader(userA)))?.title === undefined);
 
   await sleep(15);
   await addMessage(first.id, userA, "user", "  What is\nAzure AI   Search?  ");
-  const afterFirst = await getConversation(first.id, userA);
+  const afterFirst = await getConversation(first.id, asReader(userA));
   check("title set from first user question", afterFirst?.title === "What is Azure AI Search?", afterFirst?.title);
   check("updatedAt changed after first message", (afterFirst?.updatedAt ?? "") > first.updatedAt, [first.updatedAt, afterFirst?.updatedAt]);
 
   await sleep(15);
   await addMessage(first.id, userA, "assistant", "It is a search service.");
-  const afterAssistant = await getConversation(first.id, userA);
+  const afterAssistant = await getConversation(first.id, asReader(userA));
   check("assistant message does not set/change title", afterAssistant?.title === "What is Azure AI Search?");
   check("updatedAt changed after assistant message", (afterAssistant?.updatedAt ?? "") > (afterFirst?.updatedAt ?? ""));
 
   await sleep(15);
   await addMessage(first.id, userA, "user", "A totally different follow-up question");
-  const afterFollowUp = await getConversation(first.id, userA);
+  const afterFollowUp = await getConversation(first.id, asReader(userA));
   check("follow-up keeps the existing title", afterFollowUp?.title === "What is Azure AI Search?", afterFollowUp?.title);
   check("updatedAt is valid ISO 8601", new Date(afterFollowUp!.updatedAt).toISOString() === afterFollowUp!.updatedAt);
   check("messages in chronological order", (afterFollowUp?.messages ?? []).every((m, i, a) => i === 0 || a[i - 1]!.createdAt <= m.createdAt));
@@ -107,11 +115,11 @@ async function run() {
     addMessage(race.id, userA, "user", "Concurrent question TWO"),
     addMessage(race.id, userA, "user", "Concurrent question THREE"),
   ]);
-  const raced = await getConversation(race.id, userA);
+  const raced = await getConversation(race.id, asReader(userA));
   check("exactly one title won", ["Concurrent question ONE", "Concurrent question TWO", "Concurrent question THREE"].includes(raced?.title ?? ""), raced?.title);
   check("all 3 messages stored", raced?.messages.length === 3);
   await addMessage(race.id, userA, "user", "Later question");
-  check("race winner not overwritten later", (await getConversation(race.id, userA))?.title === raced?.title);
+  check("race winner not overwritten later", (await getConversation(race.id, asReader(userA)))?.title === raced?.title);
 
   console.log("\nListing, ordering, pagination (7 conversations for userA, limit 3)");
   const more: string[] = [];
@@ -156,16 +164,16 @@ async function run() {
   check("invalid continuation token -> 400", await expectAppError(() => listConversations(userA, 3, "not-a-real-token"), 400));
 
   console.log("\nOwnership");
-  check("other user cannot get conversation", (await getConversation(first.id, userB)) === null);
+  check("other user cannot get conversation", (await getConversation(first.id, asReader(userB))) === null);
   check("other user cannot add message (404)", await expectAppError(() => addMessage(first.id, userB, "user", "hijack"), 404));
   check("other user cannot delete (false)", (await deleteConversation(first.id, userB)) === false);
-  check("conversation intact after foreign delete attempt", (await getConversation(first.id, userA)) !== null);
-  check("foreign message attempt left no trace", (await getConversation(first.id, userA))?.messages.every((m) => m.content !== "hijack") === true);
+  check("conversation intact after foreign delete attempt", (await getConversation(first.id, asReader(userA))) !== null);
+  check("foreign message attempt left no trace", (await getConversation(first.id, asReader(userA)))?.messages.every((m) => m.content !== "hijack") === true);
 
   console.log("\nDelete");
   check("messages exist before delete", (await countMessages(first.id)) === 4);
   check("delete returns true", (await deleteConversation(first.id, userA)) === true);
-  check("conversation gone", (await getConversation(first.id, userA)) === null);
+  check("conversation gone", (await getConversation(first.id, asReader(userA))) === null);
   check("messages gone", (await countMessages(first.id)) === 0);
   check("second delete returns false (404 path)", (await deleteConversation(first.id, userA)) === false);
 }

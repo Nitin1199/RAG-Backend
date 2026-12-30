@@ -8,6 +8,14 @@ import {
 
 const TEST_USER_ID = "user-001";
 
+// Reading a conversation checks the reader's document access.
+const asReader = (userId: string) => ({
+  userId,
+  businessUnit: "Engineering",
+  isEmployee: true,
+  accessGroups: [],
+});
+
 async function testConversation() {
   console.log("Creating conversation...");
 
@@ -48,7 +56,7 @@ async function testConversation() {
   // Retrieve complete conversation
   const storedConversation = await getConversation(
     conversation.id,
-    TEST_USER_ID
+    asReader(TEST_USER_ID)
   );
 
   console.log("\n========== CONVERSATION ==========");

@@ -332,7 +332,10 @@ describe("chat idempotency", () => {
 
   it("keeps the new fields out of the conversation API", async () => {
     await send();
-    const conversation = await getConversation(CONVERSATION, "user-1");
+    const conversation = await getConversation(CONVERSATION, {
+      ...user,
+      userId: "user-1",
+    });
 
     assert.doesNotMatch(
       JSON.stringify(conversation),

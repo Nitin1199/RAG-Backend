@@ -11,9 +11,11 @@ import type {
   MessageRole,
   MessageSource,
 } from "../interfaces/message";
+import type { UserContext } from "../interfaces/userContext";
 
 import * as conversationRepository from "../repositories/conversationRepository";
 import * as messageRepository from "../repositories/messageRepository";
+import { withholdUnreadableAnswers } from "./answerAccessService";
 
 // History sent to the LLM as context.
 const MAX_HISTORY_MESSAGES = 10;
@@ -54,15 +56,17 @@ export async function listConversations(
 }
 
 /**
- * Retrieve a conversation and its message history (chronological order).
+ * Retrieve a conversation and its message history (chronological order), as the
+ * user may see it now: answers resting on documents they can no longer read are
+ * replaced. Access lookup errors are thrown.
  */
 export async function getConversation(
   conversationId: string,
-  userId: string,
+  userContext: UserContext,
 ): Promise<ConversationWithMessages | null> {
   const conversation = await conversationRepository.findById(
     conversationId,
-    userId,
+    userContext.userId,
   );
 
   if (!conversation) {
@@ -74,9 +78,15 @@ export async function getConversation(
     MAX_RETRIEVED_MESSAGES,
   );
 
+  const visible = await withholdUnreadableAnswers(
+    messages,
+    conversationId,
+    userContext,
+  );
+
   return {
     ...conversation,
-    messages: messages.map(
+    messages: visible.map(
       ({ requestHash: _requestHash, truncated: _truncated, ...message }) =>
         message,
     ),

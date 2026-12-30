@@ -8,6 +8,21 @@ import type { UserContext } from "../interfaces/userContext";
 // and on those of every earlier answer in the conversation. That is worked out
 // from the stored messages: answers generated without retrieval store none.
 
+// Returned in place of an answer the user may no longer read.
+export const WITHHELD_ANSWER =
+  "This answer is unavailable because it may rely on documents you can no longer access.";
+
+// The documents an answer cites. Provenance that is stored but cannot be read is
+// reported as "", which is never accessible.
+function citedDocumentIds(sources: unknown): string[] {
+  if (sources === undefined) return [];
+  if (!Array.isArray(sources)) return [""];
+
+  return sources.map((source) =>
+    typeof source?.documentId === "string" ? source.documentId : "",
+  );
+}
+
 /**
  * The time of the first answer citing a document the user may not read now, or
  * undefined if every cited document is readable. That answer and all later ones
@@ -23,7 +38,7 @@ export async function findRestrictedSince(
     ...(await findAnswerSources(conversationId)),
     ...including,
   ].flatMap(({ sources, createdAt }) =>
-    (sources ?? []).map(({ documentId }) => ({ documentId, createdAt })),
+    citedDocumentIds(sources).map((documentId) => ({ documentId, createdAt })),
   );
 
   const documentIds = [...new Set(citations.map((c) => c.documentId))];
@@ -60,4 +75,26 @@ export async function filterReadableHistory(
   return history.filter(
     (message) => message.role !== "assistant" || isReadable(message, since),
   );
+}
+
+// The conversation as it may be shown to the user: every message stays in place,
+// and an answer they may no longer read keeps neither its text nor its sources.
+export async function withholdUnreadableAnswers(
+  messages: ConversationMessage[],
+  conversationId: string,
+  userContext: UserContext,
+): Promise<ConversationMessage[]> {
+  if (!messages.some(({ role }) => role === "assistant")) return messages;
+
+  const since = await findRestrictedSince(conversationId, userContext);
+
+  return messages.map((message) => {
+    if (message.role !== "assistant" || isReadable(message, since)) {
+      return message;
+    }
+
+    const { sources: _sources, ...kept } = message;
+
+    return { ...kept, content: WITHHELD_ANSWER };
+  });
 }
