@@ -1,219 +1,312 @@
 # Azure Foundry Chatbot
 
-A Retrieval-Augmented Generation (RAG) chatbot built with TypeScript and Node.js. It answers questions about your own documents. When you ask a question, it finds the most relevant parts of your documents in Azure AI Search and passes them to the **Phi-4-mini-instruct** model on Azure AI Foundry, which writes the answer from that content.
+A Retrieval-Augmented Generation (RAG) API built with TypeScript, Express and Azure. It answers questions from your organization's documents, and only from documents the signed-in user is allowed to read.
 
-> **Status:** work in progress. The basic RAG pipeline works end to end for plain-text documents: chunking, embeddings, vector search and answer generation. The next phase adds [hybrid search and metadata filtering](#hybrid-search-and-metadata-filtering), so answers come only from documents the user is allowed to see. See [Project status](#project-status).
+Administrators upload documents and manage users. Users ask questions in conversations and get answers with their sources.
 
-## How it works
+## Services
 
-The system has two pipelines. **Ingestion** runs when documents are added or updated. **Question answering** runs for every question a user asks.
+| Service | Used for | Required |
+| --- | --- | --- |
+| **Azure AI Foundry** | Embeddings (`text-embedding-3-small`, 1536 dimensions), and chat when `LLM_PROVIDER=azure` | Yes |
+| **OpenRouter** | Chat when `LLM_PROVIDER=openrouter` | Its variables must be set either way |
+| **Azure AI Search** | Chunk index: hybrid search (keyword + vector) with semantic reranking | Yes |
+| **Azure Cosmos DB** | Conversations, messages, users, audit log, access catalog and document records | Yes |
+| **Azure Blob Storage** | Original uploaded files and their versions | Yes |
+| **Azure AI Document Intelligence** | Layout extraction from PDF and DOCX | Yes |
+| **Azure AI Language** | PII detection or redaction in chat | Only if `PII_MODE` is not `off` |
+| **Auth0** | Sign-in (access tokens) and the `access:rag` permission | Yes |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    C["Client<br/>(default origin localhost:5173)"] -->|access token| API["Express API"]
+    A["Auth0"] -.->|signing keys| API
+    API --> DB[("Cosmos DB")]
+    API --> BLOB[("Blob Storage")]
+    API --> S[("AI Search")]
+    API --> LLM["Foundry or OpenRouter"]
+    API --> PII["AI Language (optional)"]
+    W["Document worker<br/>(same process)"] --> BLOB
+    W --> DI["Document Intelligence"]
+    W --> EMB["Foundry embeddings"]
+    W --> S
+    W --> DB
+```
+
+## Workflow
+
+### 1. User onboarding
+
+1. A user signs in with Auth0 and calls the API. A `PENDING` profile is created and the request gets `403`.
+2. An administrator activates the user and assigns a business unit, the employee flag and access groups.
+3. The user's next request succeeds.
+
+See [docs/user-onboarding.md](docs/user-onboarding.md) for the Auth0 setup, the first administrator and the admin API.
+
+### 2. Document ingestion
 
 ```mermaid
 flowchart TD
-    subgraph A["A. Document ingestion (when documents are added or updated)"]
-        A1["Source documents<br/>PDF, DOCX, TXT, etc."] --> A2["Text extraction and cleaning"]
-        A2 --> A3["Chunking<br/>smaller, overlapping sections"]
-        A3 --> A4["Embedding model<br/>chunk → vector"]
-        A4 --> A5[("Azure AI Search<br/>chunk text + metadata + vectors")]
-    end
-
-    subgraph B["B. Question answering (for each user question)"]
-        B1["User question"] --> B2["Same embedding model<br/>question → vector"]
-        B2 --> B3["Azure AI Search<br/>find the most relevant chunks"]
-        B3 --> B4["Phi-4-mini-instruct<br/>answer using retrieved context"]
-        B4 --> B5["Answer + sources"]
-    end
-
-    A5 -. searched by .-> B3
+    U["Admin uploads a file<br/>with title, business unit and access level"] --> B["Store the file in Blob Storage<br/>create a PENDING record, return 202"]
+    B --> P["Worker picks it up: PROCESSING<br/>download and check the hash"]
+    P --> T{"File type"}
+    T -->|TXT, MD| X["Read the text"]
+    T -->|PDF, DOCX| D["Document Intelligence<br/>layout analysis"]
+    X --> K["Chunk"]
+    D --> K
+    K --> E["Embed each chunk"]
+    E --> I["Replace the document's chunks in AI Search"]
+    I --> OK["INDEXED"]
+    P -. error .-> F["FAILED"]
 ```
 
-### A. Document ingestion
+- **File limits:** `.txt` and `.md` up to 1 MB; `.pdf` and `.docx` up to 4 MB. By default a PDF may have 2 pages (the free-tier cap) and a DOCX 60,000 characters.
+- **Chunking:** about 1,000 characters with 150 overlap. PDF and DOCX are split by heading, paragraph and table.
+- **DOCX completeness:** the extracted text is checked word for word against the file. Hidden text, tracked changes, charts, SmartArt, equations and symbol fonts cause the file to be refused. Headers, footers and automatic list numbers are not indexed.
+- **Failures:** a `FAILED` document is not retried automatically. Reindex it or upload a new version.
+- **Versions and deletion:** an indexed or failed document can get a new version or be reindexed. Deleting removes its chunks and files and keeps the record as `DELETED`.
 
-| Step | What happens | Code |
-| --- | --- | --- |
-| 1. Source documents | Input files. Only plain text (`.txt`) is supported so far; PDF and DOCX are planned. | `sample-data/` |
-| 2. Text extraction and cleaning | Readable text is pulled out of each document and extra whitespace is removed. | `chunkingService.ts` |
-| 3. Chunking | Long documents are split into sections of about 1,000 characters. Each section overlaps the next by 150 characters, so text that spans a boundary isn't lost. Splits happen at word boundaries. | `chunkingService.ts` |
-| 4. Embedding model | Each chunk is turned into a vector (a list of 1,536 numbers that represents its meaning) by **text-embedding-3-small**. | `embeddingService.ts` |
-| 5. Azure AI Search | The chunk text, its metadata (document ID and title) and its vector are uploaded to the search index. | `documentIngestionService.ts` |
-
-### B. Question answering
-
-| Step | What happens | Code |
-| --- | --- | --- |
-| 1. User question | The user asks a question in plain language. | `index.ts` |
-| 2. Same embedding model | The question is turned into a vector with the **same** model used during ingestion, so question and chunk vectors can be compared. | `embeddingService.ts` |
-| 3. Azure AI Search | A vector search returns the 3 chunks closest in meaning to the question. | `vectorSearchService.ts` |
-| 4. Phi-4-mini-instruct | The model gets the question plus the retrieved chunks. It is told to answer only from that context and to say so when the context isn't enough. | `ragService.ts`, `llmService.ts` |
-
-The answer is returned along with its sources (title, document ID and search score for each chunk used).
-
-## Hybrid search and metadata filtering
-
-> **Status:** planned, not built yet. The search today is vector-only and has no access control.
-
-Vector search alone is good at finding text with a similar *meaning*, but it can miss exact terms such as a department name, a product code or a policy title. It also returns any matching chunk, whoever is asking. The next phase changes step B3 to fix both:
-
-- **Hybrid search** runs a keyword search and a vector search in the same request, and combines the two result lists.
-- **Metadata filtering** limits both searches to documents the user is authorized to access, *before* anything reaches the model.
+### 3. Question answering (`POST /api/chat`)
 
 ```mermaid
 flowchart TD
-    Q["User question<br/>e.g. &quot;What is the leave policy for Finance?&quot;"]
-    Q --> E["Generate query embedding<br/>text-embedding-3-small (1,536 dimensions)"]
-
-    subgraph S["Azure AI Search (one request)"]
-        F{{"Metadata filter<br/>only documents this user may access"}}
-        K["Keyword search<br/>matches terms such as &quot;Finance&quot; and &quot;leave policy&quot;"]
-        V["Vector search<br/>finds semantically similar content"]
-        F --> K
-        F --> V
-        K --> M["Merge and rank results"]
-        V --> M
-    end
-
-    Q -- question text --> K
-    E -- question vector --> V
-    M --> R["Relevant, authorized chunks"]
-    R --> P["Phi-4-mini-instruct<br/>answer using retrieved context"]
+    Q["Question + optional conversationId"] --> AU["Verify token, load the user's profile"]
+    AU --> P["PII check<br/>(if enabled)"]
+    P --> H["Load recent history<br/>remove answers the user may no longer read"]
+    H --> R["With history: rewrite into a standalone search query"]
+    R --> S["AI Search: hybrid + semantic rerank<br/>filtered by the user's access, top 8"]
+    S --> TH{"Any chunk with<br/>rerank score 2.0 or more?"}
+    TH -->|Yes| CTX["Fit chunks into the token budget<br/>answer from documents and history"]
+    TH -->|No| CONV["Answer from the conversation only<br/>no sources"]
+    CTX --> SAVE["Store and return the answer"]
+    CONV --> SAVE
 ```
 
-| Step | What happens |
+- **Token budget:** at most 3,000 estimated tokens of document text within an 8,000-token input budget.
+- **History:** the model receives up to 10 earlier messages.
+- **Retries:** send the same `idempotencyKey` (a UUID, with a `conversationId`) to retry a question without storing or generating it twice.
+
+## Access control
+
+The filter is built on the server from the user's stored profile and applied inside the search query, so unauthorized chunks never reach the model. A user sees only documents in their own business unit, and within it:
+
+| Access level | Who can read it |
 | --- | --- |
-| 1. User question | Example: *"What is the leave policy for Finance?"* |
-| 2. Generate query embedding | The question is turned into a vector with **text-embedding-3-small** (1,536 dimensions), the same model used at ingestion. |
-| 3a. Keyword search | Azure AI Search matches the words in the question, such as "Finance" and "leave policy", against the chunk text. |
-| 3b. Vector search | Azure AI Search finds chunks whose meaning is close to the question, even when they use different words. |
-| 3c. Metadata filter | Both searches only look at chunks the user is authorized to access, for example chunks tagged with the user's department or groups. |
-| 4. Relevant, authorized chunks | Azure AI Search merges the keyword and vector results into one ranked list (using Reciprocal Rank Fusion), and the top chunks are passed to Phi-4-mini-instruct. |
+| `public` | Everyone in the business unit |
+| `internal` | Employees |
+| `confidential`, `restricted` | Members of at least one of the document's access groups |
 
-### What needs to change in the code
+Stored answers are checked again when they are read or reused. If the user has lost access to a document behind an answer, the answer is withheld.
 
-1. **Index schema** (`searchIndexService.ts`): add filterable metadata fields to each chunk. Example: `department` (`Edm.String`) and `allowedGroups` (`Collection(Edm.String)`). Changing the fields means recreating the index and ingesting the documents again.
-2. **Ingestion** (`documentIngestionService.ts`, `chunkingService.ts`): accept this metadata for each document and copy it onto every chunk.
-3. **Search** (`vectorSearchService.ts`): send the question text as the search text instead of `"*"`, so the keyword search runs alongside the vector query. Add a `filter` built from the current user's groups, for example:
+Business units and access groups come from an access catalog that administrators manage. Profiles and documents store the entry's ID, so labels can be renamed safely.
 
-   ```ts
-   filter: "allowedGroups/any(g: search.in(g, 'finance,all-employees'))"
-   ```
+### PII protection
 
-4. **RAG service** (`ragService.ts`): take the current user's identity as input and pass it down to the search.
+| `PII_MODE` | Behavior |
+| --- | --- |
+| `off` (default) | No PII processing |
+| `detect` | Logs category counts for the question and continues. A failed check is ignored. |
+| `redact` | Replaces PII in the question and in the history sent on with placeholders. A failed check fails the request. |
 
-> **Security note:** the filter must be built on the server from the signed-in user's identity, never from the question or from values the client sends. Otherwise a user could ask for documents they shouldn't see.
+Retrieved document text and generated answers are not scanned.
 
-## Tech stack
+## API
 
-- **Language:** TypeScript, run as ES modules on Node.js
-- **Chat model:** Phi-4-mini-instruct, deployed on Azure AI Foundry
-- **Embedding model:** text-embedding-3-small (1,536 dimensions), deployed on Azure AI Foundry
-- **Model client:** [`openai`](https://www.npmjs.com/package/openai) SDK, pointed at the Foundry `/openai/v1/` endpoint
-- **Search and vector store:** Azure AI Search, through [`@azure/search-documents`](https://www.npmjs.com/package/@azure/search-documents) (HNSW index, cosine similarity)
-- **Configuration:** [`dotenv`](https://www.npmjs.com/package/dotenv)
-- **Dev runner:** [`tsx`](https://www.npmjs.com/package/tsx)
+All `/api` routes need `Authorization: Bearer <access token>` and an active user. `/api/admin` also needs the `admin` role.
 
-## Prerequisites
+| Route | Purpose |
+| --- | --- |
+| `GET /health` | Health check (no sign-in) |
+| `POST /api/chat` | Ask a question (up to 2,000 characters) |
+| `GET /api/conversations`, `POST /api/conversations` | List (paged) or create conversations |
+| `GET /api/conversations/:id`, `DELETE /api/conversations/:id` | Read or delete a conversation |
+| `GET /api/me`, `PATCH /api/me` | Own profile; change own name |
+| `GET /api/admin/users` | List users by status |
+| `PATCH /api/admin/users/:userId/{activate,deactivate,reactivate,access}` | Manage a user |
+| `GET /api/admin/access-options` | Assignable business units and access groups |
+| `/api/admin/catalog/:type` | List, create, update and delete catalog entries |
+| `GET /api/admin/knowledge-documents`, `POST /api/admin/knowledge-documents` | List or upload documents |
+| `GET /api/admin/knowledge-documents/:documentId`, `DELETE …/:documentId` | Details or delete |
+| `POST /api/admin/knowledge-documents/:documentId/reindex` | Reindex |
+| `POST /api/admin/knowledge-documents/:documentId/versions` | Upload a new version |
 
-- Node.js 22 or later
-- An Azure AI Foundry resource with two deployments:
-  - **Phi-4-mini-instruct** (chat)
-  - **text-embedding-3-small** (embeddings)
-- An Azure AI Search service and its admin key
-- An Azure Storage account with a private Blob container named `knowledge-documents`
+Upload example (`accessGroups` is a JSON array of catalog IDs):
+
+```bash
+curl -X POST http://localhost:3000/api/admin/knowledge-documents \
+  -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -F "file=@sample-data/finance-policy.txt;type=text/plain" \
+  -F "title=Finance policy" \
+  -F "description=Finance rules and approvals" \
+  -F "businessUnit=<business-unit-id>" \
+  -F "accessLevel=internal" \
+  -F 'accessGroups=[]'
+```
 
 ## Getting started
 
-1. Install dependencies:
+### Prerequisites
 
-   ```bash
-   npm install
-   ```
+- Node.js 22 or later
+- The services in the [table above](#services)
 
-2. Create a `.env` file in the project root:
+### 1. Install
 
-   ```env
-   FOUNDRY_ENDPOINT=https://<your-resource>.services.ai.azure.com
-   FOUNDRY_API_KEY=<your-api-key>
-   FOUNDRY_DEPLOYMENT=<your-phi-4-mini-instruct-deployment-name>
-   FOUNDRY_EMBEDDING_DEPLOYMENT=<your-text-embedding-3-small-deployment-name>
+```bash
+npm install
+```
 
-   AZURE_SEARCH_ENDPOINT=https://<your-search-service>.search.windows.net
-   AZURE_SEARCH_ADMIN_KEY=<your-search-admin-key>
-   AZURE_SEARCH_INDEX=<your-index-name>
+### 2. Configure
 
-   COSMOS_KNOWLEDGE_DOCUMENTS_CONTAINER=knowledge-documents
+Create `.env` in the project root:
 
-   AZURE_STORAGE_CONNECTION_STRING=<your-storage-connection-string>
-   AZURE_STORAGE_CONTAINER_NAME=knowledge-documents
-   ```
+```env
+# Azure AI Foundry (endpoint without /openai/v1)
+FOUNDRY_ENDPOINT=https://<resource>.services.ai.azure.com
+FOUNDRY_API_KEY=
+FOUNDRY_DEPLOYMENT=<chat-deployment-name>
+FOUNDRY_EMBEDDING_DEPLOYMENT=<embedding-deployment-name>
 
-   | Variable | Description |
+# Chat provider: azure or openrouter
+LLM_PROVIDER=azure
+LLM_MAX_OUTPUT_TOKENS=1500
+OPENROUTER_BASE_URL=https://openrouter.ai/api/v1
+OPENROUTER_API_KEY=
+OPENROUTER_MODEL=
+
+# Azure AI Search
+AZURE_SEARCH_ENDPOINT=https://<service>.search.windows.net
+AZURE_SEARCH_ADMIN_KEY=
+AZURE_SEARCH_INDEX=<index-name>
+AZURE_SEARCH_SEMANTIC=rag-semantic-config
+
+# Cosmos DB
+COSMOS_ENDPOINT=https://<account>.documents.azure.com:443/
+COSMOS_KEY=
+COSMOS_DATABASE_ID=<database>
+COSMOS_CONVERSATIONS_CONTAINER=conversations
+COSMOS_MESSAGES_CONTAINER=messages
+COSMOS_USERS_CONTAINER=users
+COSMOS_USER_AUDIT_LOGS_CONTAINER=user-audit-logs
+COSMOS_ACCESS_CATALOG_CONTAINER=access-catalog
+COSMOS_KNOWLEDGE_DOCUMENTS_CONTAINER=knowledge-documents
+
+# Blob Storage (the connection string contains the account key)
+AZURE_STORAGE_CONNECTION_STRING=
+AZURE_STORAGE_CONTAINER_NAME=knowledge-documents
+
+# Auth0 (domain without https://)
+AUTH0_DOMAIN=<tenant>.auth0.com
+AUTH0_AUDIENCE=
+
+# Document Intelligence
+DOCUMENT_INTELLIGENCE_ENDPOINT=https://<resource>.cognitiveservices.azure.com
+DOCUMENT_INTELLIGENCE_KEY=
+
+# Server secret, at least 32 characters. Changing it makes retries of earlier questions return 409.
+IDEMPOTENCY_HMAC_SECRET=
+```
+
+Every variable above is required, and the app stops at startup if one is missing.
+
+Optional variables:
+
+| Variable | Default |
+| --- | --- |
+| `PORT` | `3000` |
+| `CLIENT_ORIGIN` (CORS) | `http://localhost:5173` |
+| `PII_MODE` | `off` |
+| `LANGUAGE_ENDPOINT`, `LANGUAGE_KEY` | Required when `PII_MODE` is `detect` or `redact` |
+| `DOCUMENT_INTELLIGENCE_MODEL_ID` | `prebuilt-layout` |
+| `DOCUMENT_INTELLIGENCE_MAX_PAGES` | `2` |
+| `DOCUMENT_INTELLIGENCE_MAX_DOCX_CHARACTERS` | `60000` |
+| `DOCUMENT_POLL_INTERVAL_MS` | `10000` |
+| `DOCUMENT_MAX_ATTEMPTS` | `3` |
+| `DOCUMENT_STALE_TIMEOUT_MS` | `900000` |
+
+### 3. Provision Azure resources
+
+1. **Blob Storage:** create a private container named as in `AZURE_STORAGE_CONTAINER_NAME`.
+2. **Cosmos DB:** create the database and these containers. The app checks for them at startup but does not create them.
+
+   | Container | Partition key |
    | --- | --- |
-   | `FOUNDRY_ENDPOINT` | Base URL of your Foundry resource. Don't include `/openai/v1`, the app adds it. |
-   | `FOUNDRY_API_KEY` | API key for the Foundry resource. |
-   | `FOUNDRY_DEPLOYMENT` | Deployment name of the chat model (Phi-4-mini-instruct). |
-   | `FOUNDRY_EMBEDDING_DEPLOYMENT` | Deployment name of the embedding model (text-embedding-3-small). |
-   | `AZURE_SEARCH_ENDPOINT` | URL of your Azure AI Search service. |
-   | `AZURE_SEARCH_ADMIN_KEY` | Admin key for the search service. It's needed to create the index and upload documents. |
-   | `AZURE_SEARCH_INDEX` | Name of the index. It is created for you in the next step. |
-   | `COSMOS_KNOWLEDGE_DOCUMENTS_CONTAINER` | Name of the Cosmos DB container for knowledge documents (partition key `/documentId`). Create it before starting the API. |
-   | `AZURE_STORAGE_CONNECTION_STRING` | Connection string of the Storage account. It contains the account key, so treat it as a secret. |
-   | `AZURE_STORAGE_CONTAINER_NAME` | Name of the private Blob container for uploaded documents (`knowledge-documents`). The app does not create it. |
+   | conversations | `/userId` |
+   | messages | `/conversationId` |
+   | users | `/userId` |
+   | user audit logs | `/targetUserId` |
+   | knowledge documents | `/documentId` |
 
-   The app stops with `Missing environment variable: <NAME>` if any of these is missing. `.env` is listed in `.gitignore`, so your keys stay out of git.
-
-3. Run the pipeline. For now, `src/index.ts` holds one `main()` function per step, and all but the last are commented out. Uncomment the one you want, comment out the others, then run:
+3. **Search index:** create it, then add the semantic configuration. The second script always names it `rag-semantic-config`, so `AZURE_SEARCH_SEMANTIC` must match.
 
    ```bash
-   npm run dev
+   npx tsx -e "import('./src/services/searchIndexService').then((m) => m.createSearchIndex())"
+   npx tsx src/tests/updateSemanticConfig.ts
    ```
 
-   Run the steps in this order:
+4. **Access catalog:** this creates the catalog container (partition key `/type`, unique key `/labelKey`) and fills it from existing data.
 
-   1. **Create the search index:** calls `createSearchIndex()`. Run this once, and again whenever the index fields change.
-   2. **Ingest a document:** reads `sample-data/azure-ai-search.txt`, chunks it, creates the embeddings and uploads them with `ingestDocument()`.
-   3. **Ask a question:** calls `askQuestion()` and prints the answer, its sources, the token usage and the model name. This is the step that's active by default.
+   ```bash
+   npm run catalog:seed              # report only
+   npm run catalog:seed -- --apply
+   ```
+
+### 4. Run
+
+```bash
+npm run dev
+```
+
+The API listens on `http://localhost:3000`, and the document worker starts with it. The worker processes any pending documents it finds, which makes real Azure calls.
+
+Then [create the first administrator](docs/user-onboarding.md#create-the-first-administrator), add business units and access groups, activate users and upload documents.
+
+## Scripts
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Start the API with reload |
+| `npm test` | Run the tests (in-memory fakes, no live calls) |
+| `npm run build` | Type-check and compile to `dist/` |
+| `npm run eval:offline` | Offline evaluation on synthetic data |
+| `npm run eval:retrieval` | Retrieval evaluation (dry run unless `-- --live`) |
+| `npm run eval:retrieval:setup` | Create an evaluation index (dry run unless `-- --apply`) |
+| `npm run catalog:seed` | Seed the access catalog (dry run unless `-- --apply`) |
+| `npm run users:backfill` | Backfill user status (dry run unless `-- --apply`) |
+| `npm run index:manage` | List, backfill or delete indexed chunks |
+
+> **Caution:** `index:manage` takes no arguments. Its `ACTION` and `DRY_RUN` constants are edited at the top of `src/scripts/manageSearchIndex.ts`, and `DRY_RUN` is currently `false`.
+
+Other files in `src/tests/` that don't end in `.test.ts` are standalone scripts that call real services.
+
+See [src/evaluation/README.md](src/evaluation/README.md) for evaluation results and limitations.
 
 ## Project structure
 
 ```text
-sample-data/
-└── azure-ai-search.txt              # Sample document for ingestion
 src/
-├── index.ts                         # Entry point: one main() per pipeline step
-├── config/
-│   └── env.ts                       # Loads and checks environment variables
-└── services/
-    ├── searchIndexService.ts        # Creates the Azure AI Search index (fields + vector config)
-    ├── chunkingService.ts           # Cleans text and splits it into overlapping chunks
-    ├── embeddingService.ts          # Turns text into a 1,536-number vector
-    ├── documentIngestionService.ts  # Chunks a document, embeds each chunk and uploads it
-    ├── vectorSearchService.ts       # Embeds the question and runs the vector search
-    ├── llmService.ts                # Asks Phi-4-mini-instruct to answer from the context
-    └── ragService.ts                # Ties it together: search → build context → answer
+├── server.ts        # Entry point: checks Cosmos, starts the API and the worker
+├── app.ts           # Express middleware and routes
+├── config/          # Environment variables and Azure clients
+├── routes/          # Route definitions
+├── controllers/     # Request handlers
+├── middleware/      # Auth, admin, upload, validation, errors, logging
+├── validators/      # Zod schemas
+├── services/        # RAG, search, ingestion, extraction, PII, admin logic
+├── repositories/    # Cosmos DB access
+├── workers/         # Document processing worker
+├── prompts/         # System prompts
+├── interfaces/      # Shared types
+├── utils/           # Authorization filter, token budget, logging and helpers
+├── scripts/         # Maintenance and setup scripts
+├── evaluation/      # Offline and retrieval evaluation
+└── tests/           # Tests and manual scripts
 ```
 
-## Project status
-
-**Ingestion**
-- [x] Plain-text (`.txt`) documents
-- [ ] Text extraction from PDF and DOCX
-- [x] Chunking with overlap
-- [x] Embedding generation (text-embedding-3-small)
-- [x] Azure AI Search index setup and upload
-
-**Question answering**
-- [x] Vector search for relevant chunks
-- [x] Answer generation with Phi-4-mini-instruct, with sources
-- [ ] Hybrid search (keyword + vector)
-- [ ] Metadata on chunks (department, allowed groups)
-- [ ] Filtering results by what the user is authorized to access
+`src/index.ts` is a leftover scratch file from the early prototype, not the entry point.
 
 ## Development notes
 
-This project uses ES modules (`"type": "module"` in `package.json`) with `"module": "preserve"` and `"moduleResolution": "bundler"` in `tsconfig.json`. That lets imports of the project's own files leave out the file extension:
-
-```ts
-import { config } from "../config/env";
-```
-
-The catch is that the code must always be run through `tsx` (as `npm run dev` does) or a bundler. If you compile with `tsc` and run the output with plain `node`, those imports will fail, because Node requires the extension. To do that, switch back to `"module": "nodenext"` and add `.js` to each such import.
+The project uses ES modules with `"module": "preserve"` in `tsconfig.json`, so local imports have no file extension. Run the code through `tsx`, as `npm run dev` does. `npm start` runs the compiled `dist/` output with plain `node`, which fails on those imports. To fix that, switch to `"module": "nodenext"` and add `.js` to each local import.
