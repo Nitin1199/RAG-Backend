@@ -7,10 +7,15 @@ export interface ManualAnswerScore {
 }
 
 export interface ManualAnswerScorecard {
+  // The run whose answers were read and scored.
+  runId: string;
   scores: ManualAnswerScore[];
 }
 
+// Historical scores of an earlier run whose ID was not recorded. Kept for
+// reference: they match no run, so the report refuses to apply them.
 export const manualAnswerScorecard: ManualAnswerScorecard = {
+  runId: "unrecorded-historical-run",
   scores: [
     {
       caseId: "eval-001",

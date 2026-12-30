@@ -5,6 +5,7 @@ import { AzureKeyCredential } from "@azure/core-auth";
 import { config } from "../config/env";
 import { logger } from "../utils/logger";
 import { escapeODataValue } from "../utils/odata";
+import { buildAuthorizationFilter } from "../utils/authorizationFilter";
 import { generateEmbedding } from "./embeddingService";
 import type { CatalogType } from "../interfaces/accessCatalog";
 import type { UserContext } from "../interfaces/userContext";
@@ -50,62 +51,6 @@ export async function countIndexedChunksWith(
   }
 
   return count;
-}
-
-// --------------------------------------------------
-// Build authorization filter
-// --------------------------------------------------
-
-function buildAuthorizationFilter(userContext: UserContext): string {
-  if (!userContext.userId?.trim()) {
-    throw new Error("User ID is required.");
-  }
-
-  if (!userContext.businessUnit?.trim()) {
-    throw new Error("User business unit is required.");
-  }
-
-  if (!Array.isArray(userContext.accessGroups)) {
-    throw new Error("User access groups must be an array.");
-  }
-
-  const businessUnit = escapeODataValue(userContext.businessUnit);
-
-  const accessConditions: string[] = ["accessLevel eq 'public'"];
-
-  // Internal documents are available to employees.
-  if (userContext.isEmployee) {
-    accessConditions.push("accessLevel eq 'internal'");
-  }
-
-  // Confidential and restricted documents require
-  // membership in at least one assigned access group.
-  const groups = [
-    ...new Set(
-      userContext.accessGroups
-        .filter((group) => typeof group === "string")
-        .map((group) => group.trim())
-        .filter(Boolean),
-    ),
-  ];
-
-  if (groups.length > 0) {
-    const groupConditions = groups
-      .map((group) => `g eq '${escapeODataValue(group)}'`)
-      .join(" or ");
-
-    const groupFilter = `accessGroups/any(g: ${groupConditions})`;
-
-    accessConditions.push(`(accessLevel eq 'confidential' and ${groupFilter})`);
-
-    accessConditions.push(`(accessLevel eq 'restricted' and ${groupFilter})`);
-  }
-
-  const permissionFilter = `(${accessConditions.join(" or ")})`;
-
-  // Business-unit scope is enforced independently
-  // of the document's access level.
-  return `businessUnit eq '${businessUnit}' and ${permissionFilter}`;
 }
 
 // Whether the user could retrieve each of these documents now. The same filter
@@ -158,11 +103,27 @@ function deduplicateChunks<T extends { document: { id: string } }>(
   };
 }
 
+export interface RetrievalMatch {
+  document: SearchDocument;
+  score: number;
+  rerankScore: number | undefined;
+}
+
+// For retrieval evaluation only: runs this same retrieval against another
+// index and reports every match, including those the threshold rejects. Both
+// members are required, so an observed search cannot fall back to the
+// application's index. The application passes nothing.
+export interface RetrievalProbe {
+  client: Pick<SearchClient<SearchDocument>, "search">;
+  onMatches: (matches: RetrievalMatch[], minimumRerankScore: number) => void;
+}
+
 export async function searchDocuments(
   question: string,
   userContext: UserContext,
   topK = 3,
   requestId?: string,
+  probe?: RetrievalProbe,
 ) {
   const requestLogger = logger.child({ requestId });
   const startTime = Date.now();
@@ -183,7 +144,7 @@ export async function searchDocuments(
   requestLogger.debug("[Search] Authorization filter applied");
 
   // 2. Execute vector similarity search.
-  const searchResults = await searchClient.search(question, {
+  const searchResults = await (probe?.client ?? searchClient).search(question, {
     top: topK,
     queryType: "semantic",
     semanticSearchOptions: {
@@ -214,7 +175,7 @@ export async function searchDocuments(
   });
 
   // 3. Collect matching documents.
-  const matches = [];
+  const matches: RetrievalMatch[] = [];
 
   for await (const result of searchResults.results) {
     matches.push({
@@ -223,6 +184,8 @@ export async function searchDocuments(
       rerankScore: result.rerankerScore,
     });
   }
+
+  probe?.onMatches([...matches], MIN_RERANK_SCORE);
 
   const relevantMatches = matches.filter((match) => {
     const rerankScore = match.rerankScore;

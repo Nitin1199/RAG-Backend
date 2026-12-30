@@ -5,6 +5,9 @@
   "type": "module",
   "scripts": {
     "test": "node --import tsx --test --test-force-exit \"src/tests/**/*.test.ts\"",
+    "eval:offline": "tsx src/evaluation/offline/runOfflineEvaluation.ts",
+    "eval:retrieval": "tsx src/tests/testRetrivalEvaluation.ts",
+    "eval:retrieval:setup": "tsx src/scripts/setupEvaluationIndex.ts",
     "users:backfill": "tsx src/scripts/backfillUserStatus.ts",
     "catalog:seed": "tsx src/scripts/seedAccessCatalog.ts",
     "index:manage": "tsx src/scripts/manageSearchIndex.ts",

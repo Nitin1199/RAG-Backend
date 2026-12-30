@@ -4,11 +4,19 @@ import { askQuestion } from "../services/ragService";
 import type { UserContext } from "../interfaces/userContext";
 
 import { answerEvaluationDataset } from "./answerEvaluationDataset";
+import { classifyAnswer } from "./refusalClassifier";
 
 export type AnswerEvaluationResult = {
   caseId: string;
   question: string;
-  status: "completed" | "truncated" | "no-context" | "failed";
+  // "refused" and "context-overflow" are told apart from "completed" by the
+  // answer text.
+  status:
+    | "completed"
+    | "refused"
+    | "context-overflow"
+    | "truncated"
+    | "failed";
   answer?: string;
   isAnswerable: boolean;
   model?: string | null;
@@ -22,6 +30,18 @@ export type AnswerEvaluationResult = {
   sources?: Awaited<ReturnType<typeof askQuestion>>["sources"];
   error?: string;
 };
+
+export function answerStatus(
+  answer: string,
+  truncated?: boolean,
+): AnswerEvaluationResult["status"] {
+  const classification = classifyAnswer(answer);
+
+  if (classification === "refusal") return "refused";
+  if (classification === "context_budget") return "context-overflow";
+
+  return truncated ? "truncated" : "completed";
+}
 
 export async function runAnswerEvaluation(userContext: UserContext) {
   const runId = randomUUID();
@@ -51,12 +71,7 @@ export async function runAnswerEvaluation(userContext: UserContext) {
         `answer-evaluation-${runId}-${evaluationCase.id}`,
       );
 
-      const status =
-        response.model == null
-          ? "no-context"
-          : response.truncated
-            ? "truncated"
-            : "completed";
+      const status = answerStatus(response.answer, response.truncated);
 
       console.log("\nGenerated Answer:");
       console.log(response.answer);

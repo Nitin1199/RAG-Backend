@@ -1,0 +1,2689 @@
+{
+  "runId": "9ffeecea-6233-4b53-b99b-1adbbca97c42",
+  "startedAt": "2026-12-30T07:29:45.687Z",
+  "mode": "live-azure-search",
+  "dataset": {
+    "name": "synthetic-retrieval",
+    "version": "1.0.0",
+    "notice": "Synthetic documents and questions written for retrieval evaluation. They are not SGS India documents or golden questions.",
+    "documents": 27,
+    "chunks": 32
+  },
+  "search": {
+    "indexName": "rag-eval",
+    "topK": 8,
+    "kNearestNeighbors": 8,
+    "queryType": "semantic hybrid (keyword and vector)",
+    "semanticConfiguration": "rag-semantic-config",
+    "minimumRerankScore": 2
+  },
+  "models": {
+    "embeddingDeployment": "text-embedding-3-small",
+    "embeddingDimensions": 1536,
+    "llm": null
+  },
+  "accessControlPassed": true,
+  "summary": {
+    "totalCases": 22,
+    "successfulCases": 22,
+    "failedCases": 0,
+    "errorCases": 0,
+    "casesWithinTopK": 4,
+    "documentRecallAtK": 1,
+    "documentPrecisionAtK": 0.20833333333333334,
+    "documentHitRate": 1,
+    "chunkRecallAtK": 1,
+    "chunkPrecisionAtK": 0.14166666666666666,
+    "chunkPrecisionOfRetrieved": 0.2027777777777778,
+    "returnedDocumentRecall": 1,
+    "returnedEvidenceRecall": 1,
+    "relevantChunksRetrieved": 17,
+    "relevantChunksLostToThreshold": 0,
+    "evidenceItemsLostToThreshold": 0,
+    "contextRetention": 1,
+    "contextEvidenceRecall": 1,
+    "rejectionAccuracy": 1,
+    "chunksWithoutRerankScore": 0,
+    "unauthorizedCases": 0,
+    "accessChecks": 30,
+    "accessChecksWithUnauthorized": 0,
+    "accessChecksWithMissing": 0
+  },
+  "accessChecks": [
+    {
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": true,
+        "accessGroups": []
+      },
+      "admittedChunks": 24,
+      "unauthorizedChunkIds": [],
+      "missingChunkIds": []
+    },
+    {
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": true,
+        "accessGroups": [
+          "syn-hr"
+        ]
+      },
+      "admittedChunks": 26,
+      "unauthorizedChunkIds": [],
+      "missingChunkIds": []
+    },
+    {
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": true,
+        "accessGroups": [
+          "syn-security"
+        ]
+      },
+      "admittedChunks": 26,
+      "unauthorizedChunkIds": [],
+      "missingChunkIds": []
+    },
+    {
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": true,
+        "accessGroups": [
+          "syn-hr",
+          "syn-security"
+        ]
+      },
+      "admittedChunks": 28,
+      "unauthorizedChunkIds": [],
+      "missingChunkIds": []
+    },
+    {
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": true,
+        "accessGroups": [
+          "syn-no-such-group"
+        ]
+      },
+      "admittedChunks": 24,
+      "unauthorizedChunkIds": [],
+      "missingChunkIds": []
+    },
+    {
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": false,
+        "accessGroups": []
+      },
+      "admittedChunks": 4,
+      "unauthorizedChunkIds": [],
+      "missingChunkIds": []
+    },
+    {
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": false,
+        "accessGroups": [
+          "syn-hr"
+        ]
+      },
+      "admittedChunks": 6,
+      "unauthorizedChunkIds": [],
+      "missingChunkIds": []
+    },
+    {
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": false,
+        "accessGroups": [
+          "syn-security"
+        ]
+      },
+      "admittedChunks": 6,
+      "unauthorizedChunkIds": [],
+      "missingChunkIds": []
+    },
+    {
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": false,
+        "accessGroups": [
+          "syn-hr",
+          "syn-security"
+        ]
+      },
+      "admittedChunks": 8,
+      "unauthorizedChunkIds": [],
+      "missingChunkIds": []
+    },
+    {
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": false,
+        "accessGroups": [
+          "syn-no-such-group"
+        ]
+      },
+      "admittedChunks": 4,
+      "unauthorizedChunkIds": [],
+      "missingChunkIds": []
+    },
+    {
+      "user": {
+        "businessUnit": "syn-lab",
+        "isEmployee": true,
+        "accessGroups": []
+      },
+      "admittedChunks": 2,
+      "unauthorizedChunkIds": [],
+      "missingChunkIds": []
+    },
+    {
+      "user": {
+        "businessUnit": "syn-lab",
+        "isEmployee": true,
+        "accessGroups": [
+          "syn-hr"
+        ]
+      },
+      "admittedChunks": 3,
+      "unauthorizedChunkIds": [],
+      "missingChunkIds": []
+    },
+    {
+      "user": {
+        "businessUnit": "syn-lab",
+        "isEmployee": true,
+        "accessGroups": [
+          "syn-security"
+        ]
+      },
+      "admittedChunks": 3,
+      "unauthorizedChunkIds": [],
+      "missingChunkIds": []
+    },
+    {
+      "user": {
+        "businessUnit": "syn-lab",
+        "isEmployee": true,
+        "accessGroups": [
+          "syn-hr",
+          "syn-security"
+        ]
+      },
+      "admittedChunks": 4,
+      "unauthorizedChunkIds": [],
+      "missingChunkIds": []
+    },
+    {
+      "user": {
+        "businessUnit": "syn-lab",
+        "isEmployee": true,
+        "accessGroups": [
+          "syn-no-such-group"
+        ]
+      },
+      "admittedChunks": 2,
+      "unauthorizedChunkIds": [],
+      "missingChunkIds": []
+    },
+    {
+      "user": {
+        "businessUnit": "syn-lab",
+        "isEmployee": false,
+        "accessGroups": []
+      },
+      "admittedChunks": 1,
+      "unauthorizedChunkIds": [],
+      "missingChunkIds": []
+    },
+    {
+      "user": {
+        "businessUnit": "syn-lab",
+        "isEmployee": false,
+        "accessGroups": [
+          "syn-hr"
+        ]
+      },
+      "admittedChunks": 2,
+      "unauthorizedChunkIds": [],
+      "missingChunkIds": []
+    },
+    {
+      "user": {
+        "businessUnit": "syn-lab",
+        "isEmployee": false,
+        "accessGroups": [
+          "syn-security"
+        ]
+      },
+      "admittedChunks": 2,
+      "unauthorizedChunkIds": [],
+      "missingChunkIds": []
+    },
+    {
+      "user": {
+        "businessUnit": "syn-lab",
+        "isEmployee": false,
+        "accessGroups": [
+          "syn-hr",
+          "syn-security"
+        ]
+      },
+      "admittedChunks": 3,
+      "unauthorizedChunkIds": [],
+      "missingChunkIds": []
+    },
+    {
+      "user": {
+        "businessUnit": "syn-lab",
+        "isEmployee": false,
+        "accessGroups": [
+          "syn-no-such-group"
+        ]
+      },
+      "admittedChunks": 1,
+      "unauthorizedChunkIds": [],
+      "missingChunkIds": []
+    },
+    {
+      "user": {
+        "businessUnit": "syn-no-such-unit",
+        "isEmployee": true,
+        "accessGroups": []
+      },
+      "admittedChunks": 0,
+      "unauthorizedChunkIds": [],
+      "missingChunkIds": []
+    },
+    {
+      "user": {
+        "businessUnit": "syn-no-such-unit",
+        "isEmployee": true,
+        "accessGroups": [
+          "syn-hr"
+        ]
+      },
+      "admittedChunks": 0,
+      "unauthorizedChunkIds": [],
+      "missingChunkIds": []
+    },
+    {
+      "user": {
+        "businessUnit": "syn-no-such-unit",
+        "isEmployee": true,
+        "accessGroups": [
+          "syn-security"
+        ]
+      },
+      "admittedChunks": 0,
+      "unauthorizedChunkIds": [],
+      "missingChunkIds": []
+    },
+    {
+      "user": {
+        "businessUnit": "syn-no-such-unit",
+        "isEmployee": true,
+        "accessGroups": [
+          "syn-hr",
+          "syn-security"
+        ]
+      },
+      "admittedChunks": 0,
+      "unauthorizedChunkIds": [],
+      "missingChunkIds": []
+    },
+    {
+      "user": {
+        "businessUnit": "syn-no-such-unit",
+        "isEmployee": true,
+        "accessGroups": [
+          "syn-no-such-group"
+        ]
+      },
+      "admittedChunks": 0,
+      "unauthorizedChunkIds": [],
+      "missingChunkIds": []
+    },
+    {
+      "user": {
+        "businessUnit": "syn-no-such-unit",
+        "isEmployee": false,
+        "accessGroups": []
+      },
+      "admittedChunks": 0,
+      "unauthorizedChunkIds": [],
+      "missingChunkIds": []
+    },
+    {
+      "user": {
+        "businessUnit": "syn-no-such-unit",
+        "isEmployee": false,
+        "accessGroups": [
+          "syn-hr"
+        ]
+      },
+      "admittedChunks": 0,
+      "unauthorizedChunkIds": [],
+      "missingChunkIds": []
+    },
+    {
+      "user": {
+        "businessUnit": "syn-no-such-unit",
+        "isEmployee": false,
+        "accessGroups": [
+          "syn-security"
+        ]
+      },
+      "admittedChunks": 0,
+      "unauthorizedChunkIds": [],
+      "missingChunkIds": []
+    },
+    {
+      "user": {
+        "businessUnit": "syn-no-such-unit",
+        "isEmployee": false,
+        "accessGroups": [
+          "syn-hr",
+          "syn-security"
+        ]
+      },
+      "admittedChunks": 0,
+      "unauthorizedChunkIds": [],
+      "missingChunkIds": []
+    },
+    {
+      "user": {
+        "businessUnit": "syn-no-such-unit",
+        "isEmployee": false,
+        "accessGroups": [
+          "syn-no-such-group"
+        ]
+      },
+      "admittedChunks": 0,
+      "unauthorizedChunkIds": [],
+      "missingChunkIds": []
+    }
+  ],
+  "cases": [
+    {
+      "caseId": "ret-001",
+      "category": "direct",
+      "description": "One fact in one chunk, with an archived document that conflicts.",
+      "originalQuestion": "How many days of annual leave do employees receive?",
+      "searchQuery": "How many days of annual leave do employees receive?",
+      "rewriteSource": null,
+      "expectedDocumentIds": [
+        "syn-leave-policy"
+      ],
+      "readableChunks": 24,
+      "status": "completed",
+      "chunks": [
+        {
+          "chunkId": "syn-leave-policy-0",
+          "documentId": "syn-leave-policy",
+          "rank": 1,
+          "score": 0.03306011110544205,
+          "rerankScore": 3.2817604541778564,
+          "returned": true,
+          "inContext": true,
+          "evidence": [
+            0
+          ]
+        },
+        {
+          "chunkId": "syn-archived-leave-2019-0",
+          "documentId": "syn-archived-leave-2019",
+          "rank": 2,
+          "score": 0.03151364624500275,
+          "rerankScore": 2.4721529483795166,
+          "returned": true,
+          "inContext": true,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-leave-policy-1",
+          "documentId": "syn-leave-policy",
+          "rank": 3,
+          "score": 0.03306011110544205,
+          "rerankScore": 2.375028371810913,
+          "returned": true,
+          "inContext": true,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-holiday-calendar-0",
+          "documentId": "syn-holiday-calendar",
+          "rank": 4,
+          "score": 0.02903091162443161,
+          "rerankScore": 1.981390357017517,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-training-policy-0",
+          "documentId": "syn-training-policy",
+          "rank": 5,
+          "score": 0.03100961446762085,
+          "rerankScore": 1.7235140800476074,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-onboarding-0",
+          "documentId": "syn-onboarding",
+          "rank": 6,
+          "score": 0.014084506779909134,
+          "rerankScore": 1.6285163164138794,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-remote-work-0",
+          "documentId": "syn-remote-work",
+          "rank": 7,
+          "score": 0.03007688745856285,
+          "rerankScore": 1.4548264741897583,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-recruitment-0",
+          "documentId": "syn-recruitment",
+          "rank": 8,
+          "score": 0.013698630034923553,
+          "rerankScore": 1.400947093963623,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        }
+      ],
+      "metrics": {
+        "documentRecallAtK": 1,
+        "documentPrecisionAtK": 0.25,
+        "documentHit": true,
+        "chunkRecallAtK": 1,
+        "chunkPrecisionAtK": 0.125,
+        "chunkPrecisionOfRetrieved": 0.125,
+        "returnedDocumentRecall": 1,
+        "returnedEvidenceRecall": 1,
+        "relevantRetrievedChunkIds": [
+          "syn-leave-policy-0"
+        ],
+        "thresholdLostChunkIds": [],
+        "thresholdLostEvidence": [],
+        "contextRetention": 1,
+        "contextEvidenceRecall": 1,
+        "rejectionCorrect": null
+      },
+      "unauthorizedChunkIds": []
+    },
+    {
+      "caseId": "ret-002",
+      "category": "multi_chunk",
+      "description": "Several parts of one long document are needed.",
+      "originalQuestion": "What are the rules for annual leave, carrying leave over and sick leave certificates?",
+      "searchQuery": "What are the rules for annual leave, carrying leave over and sick leave certificates?",
+      "rewriteSource": null,
+      "expectedDocumentIds": [
+        "syn-leave-policy"
+      ],
+      "readableChunks": 24,
+      "status": "completed",
+      "chunks": [
+        {
+          "chunkId": "syn-leave-policy-1",
+          "documentId": "syn-leave-policy",
+          "rank": 1,
+          "score": 0.03306011110544205,
+          "rerankScore": 2.7358779907226562,
+          "returned": true,
+          "inContext": true,
+          "evidence": [
+            2
+          ]
+        },
+        {
+          "chunkId": "syn-leave-policy-0",
+          "documentId": "syn-leave-policy",
+          "rank": 2,
+          "score": 0.03306011110544205,
+          "rerankScore": 2.6437158584594727,
+          "returned": true,
+          "inContext": true,
+          "evidence": [
+            0,
+            1
+          ]
+        },
+        {
+          "chunkId": "syn-archived-leave-2019-0",
+          "documentId": "syn-archived-leave-2019",
+          "rank": 3,
+          "score": 0.032258063554763794,
+          "rerankScore": 1.9367272853851318,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-training-policy-0",
+          "documentId": "syn-training-policy",
+          "rank": 4,
+          "score": 0.0317460335791111,
+          "rerankScore": 1.8459831476211548,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-remote-work-1",
+          "documentId": "syn-remote-work",
+          "rank": 5,
+          "score": 0.012820512987673283,
+          "rerankScore": 1.5037431716918945,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-holiday-calendar-0",
+          "documentId": "syn-holiday-calendar",
+          "rank": 6,
+          "score": 0.028958333656191826,
+          "rerankScore": 1.4526996612548828,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-onboarding-0",
+          "documentId": "syn-onboarding",
+          "rank": 7,
+          "score": 0.014705882407724857,
+          "rerankScore": 1.4030739068984985,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-travel-policy-1",
+          "documentId": "syn-travel-policy",
+          "rank": 8,
+          "score": 0.028898129239678383,
+          "rerankScore": 1.3343069553375244,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        }
+      ],
+      "metrics": {
+        "documentRecallAtK": 1,
+        "documentPrecisionAtK": 0.25,
+        "documentHit": true,
+        "chunkRecallAtK": 1,
+        "chunkPrecisionAtK": 0.25,
+        "chunkPrecisionOfRetrieved": 0.25,
+        "returnedDocumentRecall": 1,
+        "returnedEvidenceRecall": 1,
+        "relevantRetrievedChunkIds": [
+          "syn-leave-policy-1",
+          "syn-leave-policy-0"
+        ],
+        "thresholdLostChunkIds": [],
+        "thresholdLostEvidence": [],
+        "contextRetention": 1,
+        "contextEvidenceRecall": 1,
+        "rejectionCorrect": null
+      },
+      "unauthorizedChunkIds": []
+    },
+    {
+      "caseId": "ret-003",
+      "category": "multi_chunk",
+      "description": "Flight class and hotel limit sit apart in the travel policy.",
+      "originalQuestion": "Which class of flight and what hotel price can I book on a business trip?",
+      "searchQuery": "Which class of flight and what hotel price can I book on a business trip?",
+      "rewriteSource": null,
+      "expectedDocumentIds": [
+        "syn-travel-policy"
+      ],
+      "readableChunks": 24,
+      "status": "completed",
+      "chunks": [
+        {
+          "chunkId": "syn-travel-policy-0",
+          "documentId": "syn-travel-policy",
+          "rank": 1,
+          "score": 0.03333333507180214,
+          "rerankScore": 2.779123067855835,
+          "returned": true,
+          "inContext": true,
+          "evidence": [
+            0,
+            1
+          ]
+        },
+        {
+          "chunkId": "syn-expense-policy-0",
+          "documentId": "syn-expense-policy",
+          "rank": 2,
+          "score": 0.028205128386616707,
+          "rerankScore": 1.316583514213562,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-training-policy-0",
+          "documentId": "syn-training-policy",
+          "rank": 3,
+          "score": 0.03055037185549736,
+          "rerankScore": 1.2308019399642944,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-remote-work-1",
+          "documentId": "syn-remote-work",
+          "rank": 4,
+          "score": 0.012048192322254181,
+          "rerankScore": 1.1875567436218262,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-vehicle-policy-0",
+          "documentId": "syn-vehicle-policy",
+          "rank": 5,
+          "score": 0.032522473484277725,
+          "rerankScore": 1.1620349884033203,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-archived-leave-2019-0",
+          "documentId": "syn-archived-leave-2019",
+          "rank": 6,
+          "score": 0.013513513840734959,
+          "rerankScore": 1.0521495342254639,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-travel-policy-1",
+          "documentId": "syn-travel-policy",
+          "rank": 7,
+          "score": 0.0317540317773819,
+          "rerankScore": 1.047895908355713,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-equipment-guide-1",
+          "documentId": "syn-equipment-guide",
+          "rank": 8,
+          "score": 0.01315789483487606,
+          "rerankScore": 0.933047890663147,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        }
+      ],
+      "metrics": {
+        "documentRecallAtK": 1,
+        "documentPrecisionAtK": 0.25,
+        "documentHit": true,
+        "chunkRecallAtK": 1,
+        "chunkPrecisionAtK": 0.125,
+        "chunkPrecisionOfRetrieved": 0.125,
+        "returnedDocumentRecall": 1,
+        "returnedEvidenceRecall": 1,
+        "relevantRetrievedChunkIds": [
+          "syn-travel-policy-0"
+        ],
+        "thresholdLostChunkIds": [],
+        "thresholdLostEvidence": [],
+        "contextRetention": 1,
+        "contextEvidenceRecall": 1,
+        "rejectionCorrect": null
+      },
+      "unauthorizedChunkIds": []
+    },
+    {
+      "caseId": "ret-004",
+      "category": "multi_document",
+      "description": "Evidence in two documents.",
+      "originalQuestion": "When does reception open and when is lunch served?",
+      "searchQuery": "When does reception open and when is lunch served?",
+      "rewriteSource": null,
+      "expectedDocumentIds": [
+        "syn-office-guide",
+        "syn-cafeteria-guide"
+      ],
+      "readableChunks": 24,
+      "status": "completed",
+      "chunks": [
+        {
+          "chunkId": "syn-office-guide-0",
+          "documentId": "syn-office-guide",
+          "rank": 1,
+          "score": 0.032786883413791656,
+          "rerankScore": 2.2654974460601807,
+          "returned": true,
+          "inContext": true,
+          "evidence": [
+            0
+          ]
+        },
+        {
+          "chunkId": "syn-cafeteria-guide-0",
+          "documentId": "syn-cafeteria-guide",
+          "rank": 2,
+          "score": 0.03229166567325592,
+          "rerankScore": 2.133723497390747,
+          "returned": true,
+          "inContext": true,
+          "evidence": [
+            1
+          ]
+        },
+        {
+          "chunkId": "syn-meeting-etiquette-0",
+          "documentId": "syn-meeting-etiquette",
+          "rank": 3,
+          "score": 0.0320020467042923,
+          "rerankScore": 1.8507684469223022,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-remote-work-0",
+          "documentId": "syn-remote-work",
+          "rank": 4,
+          "score": 0.012820512987673283,
+          "rerankScore": 1.3881862163543701,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-holiday-calendar-0",
+          "documentId": "syn-holiday-calendar",
+          "rank": 5,
+          "score": 0.014492753893136978,
+          "rerankScore": 1.3456499576568604,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-leave-policy-0",
+          "documentId": "syn-leave-policy",
+          "rank": 6,
+          "score": 0.012500000186264515,
+          "rerankScore": 1.3371427059173584,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-leave-policy-1",
+          "documentId": "syn-leave-policy",
+          "rank": 7,
+          "score": 0.016129031777381897,
+          "rerankScore": 1.302404761314392,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-recruitment-0",
+          "documentId": "syn-recruitment",
+          "rank": 8,
+          "score": 0.01515151560306549,
+          "rerankScore": 1.2761739492416382,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        }
+      ],
+      "metrics": {
+        "documentRecallAtK": 1,
+        "documentPrecisionAtK": 0.25,
+        "documentHit": true,
+        "chunkRecallAtK": 1,
+        "chunkPrecisionAtK": 0.25,
+        "chunkPrecisionOfRetrieved": 0.25,
+        "returnedDocumentRecall": 1,
+        "returnedEvidenceRecall": 1,
+        "relevantRetrievedChunkIds": [
+          "syn-office-guide-0",
+          "syn-cafeteria-guide-0"
+        ],
+        "thresholdLostChunkIds": [],
+        "thresholdLostEvidence": [],
+        "contextRetention": 1,
+        "contextEvidenceRecall": 1,
+        "rejectionCorrect": null
+      },
+      "unauthorizedChunkIds": []
+    },
+    {
+      "caseId": "ret-005",
+      "category": "hard",
+      "description": "A buried fact, asked in different words.",
+      "originalQuestion": "Can I take my work computer with me on a holiday abroad?",
+      "searchQuery": "Can I take my work computer with me on a holiday abroad?",
+      "rewriteSource": null,
+      "expectedDocumentIds": [
+        "syn-equipment-guide"
+      ],
+      "readableChunks": 24,
+      "status": "completed",
+      "chunks": [
+        {
+          "chunkId": "syn-equipment-guide-1",
+          "documentId": "syn-equipment-guide",
+          "rank": 1,
+          "score": 0.030017919838428497,
+          "rerankScore": 2.2154507637023926,
+          "returned": true,
+          "inContext": true,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-equipment-guide-0",
+          "documentId": "syn-equipment-guide",
+          "rank": 2,
+          "score": 0.030751174315810204,
+          "rerankScore": 2.1615161895751953,
+          "returned": true,
+          "inContext": true,
+          "evidence": [
+            0
+          ]
+        },
+        {
+          "chunkId": "syn-remote-work-0",
+          "documentId": "syn-remote-work",
+          "rank": 3,
+          "score": 0.030886195600032806,
+          "rerankScore": 1.8614025115966797,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-holiday-calendar-0",
+          "documentId": "syn-holiday-calendar",
+          "rank": 4,
+          "score": 0.03205128386616707,
+          "rerankScore": 1.785900592803955,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-travel-policy-0",
+          "documentId": "syn-travel-policy",
+          "rank": 5,
+          "score": 0.016129031777381897,
+          "rerankScore": 1.7674682140350342,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-archived-leave-2019-0",
+          "documentId": "syn-archived-leave-2019",
+          "rank": 6,
+          "score": 0.03154495730996132,
+          "rerankScore": 1.6795599460601807,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-training-policy-0",
+          "documentId": "syn-training-policy",
+          "rank": 7,
+          "score": 0.014925372786819935,
+          "rerankScore": 1.6696346998214722,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-remote-work-1",
+          "documentId": "syn-remote-work",
+          "rank": 8,
+          "score": 0.027820121496915817,
+          "rerankScore": 1.6419861316680908,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        }
+      ],
+      "metrics": {
+        "documentRecallAtK": 1,
+        "documentPrecisionAtK": 0.25,
+        "documentHit": true,
+        "chunkRecallAtK": 1,
+        "chunkPrecisionAtK": 0.125,
+        "chunkPrecisionOfRetrieved": 0.125,
+        "returnedDocumentRecall": 1,
+        "returnedEvidenceRecall": 1,
+        "relevantRetrievedChunkIds": [
+          "syn-equipment-guide-0"
+        ],
+        "thresholdLostChunkIds": [],
+        "thresholdLostEvidence": [],
+        "contextRetention": 1,
+        "contextEvidenceRecall": 1,
+        "rejectionCorrect": null
+      },
+      "unauthorizedChunkIds": []
+    },
+    {
+      "caseId": "ret-006",
+      "category": "hard",
+      "description": "Two similar deadlines; only the travel one is right.",
+      "originalQuestion": "How long do I have to claim the costs of a business trip?",
+      "searchQuery": "How long do I have to claim the costs of a business trip?",
+      "rewriteSource": null,
+      "expectedDocumentIds": [
+        "syn-travel-policy"
+      ],
+      "readableChunks": 24,
+      "status": "completed",
+      "chunks": [
+        {
+          "chunkId": "syn-travel-policy-1",
+          "documentId": "syn-travel-policy",
+          "rank": 1,
+          "score": 0.03333333507180214,
+          "rerankScore": 2.461341619491577,
+          "returned": true,
+          "inContext": true,
+          "evidence": [
+            0
+          ]
+        },
+        {
+          "chunkId": "syn-expense-policy-0",
+          "documentId": "syn-expense-policy",
+          "rank": 2,
+          "score": 0.02903091162443161,
+          "rerankScore": 2.2523820400238037,
+          "returned": true,
+          "inContext": true,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-travel-policy-0",
+          "documentId": "syn-travel-policy",
+          "rank": 3,
+          "score": 0.03226646035909653,
+          "rerankScore": 2.197118043899536,
+          "returned": true,
+          "inContext": true,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-vehicle-policy-0",
+          "documentId": "syn-vehicle-policy",
+          "rank": 4,
+          "score": 0.032522473484277725,
+          "rerankScore": 2.042093276977539,
+          "returned": true,
+          "inContext": true,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-archived-leave-2019-0",
+          "documentId": "syn-archived-leave-2019",
+          "rank": 5,
+          "score": 0.013888888992369175,
+          "rerankScore": 1.7752665281295776,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-training-policy-0",
+          "documentId": "syn-training-policy",
+          "rank": 6,
+          "score": 0.02991071343421936,
+          "rerankScore": 1.695865511894226,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-remote-work-0",
+          "documentId": "syn-remote-work",
+          "rank": 7,
+          "score": 0.03007688745856285,
+          "rerankScore": 1.6526201963424683,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-mail-guide-0",
+          "documentId": "syn-mail-guide",
+          "rank": 8,
+          "score": 0.013333333656191826,
+          "rerankScore": 1.6320610046386719,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        }
+      ],
+      "metrics": {
+        "documentRecallAtK": 1,
+        "documentPrecisionAtK": 0.25,
+        "documentHit": true,
+        "chunkRecallAtK": 1,
+        "chunkPrecisionAtK": 0.125,
+        "chunkPrecisionOfRetrieved": 0.125,
+        "returnedDocumentRecall": 1,
+        "returnedEvidenceRecall": 1,
+        "relevantRetrievedChunkIds": [
+          "syn-travel-policy-1"
+        ],
+        "thresholdLostChunkIds": [],
+        "thresholdLostEvidence": [],
+        "contextRetention": 1,
+        "contextEvidenceRecall": 1,
+        "rejectionCorrect": null
+      },
+      "unauthorizedChunkIds": []
+    },
+    {
+      "caseId": "ret-007",
+      "category": "paraphrase",
+      "description": "No shared vocabulary with the evidence.",
+      "originalQuestion": "I am ill. When do I need a doctor's note?",
+      "searchQuery": "I am ill. When do I need a doctor's note?",
+      "rewriteSource": null,
+      "expectedDocumentIds": [
+        "syn-leave-policy"
+      ],
+      "readableChunks": 24,
+      "status": "completed",
+      "chunks": [
+        {
+          "chunkId": "syn-leave-policy-1",
+          "documentId": "syn-leave-policy",
+          "rank": 1,
+          "score": 0.030751174315810204,
+          "rerankScore": 2.0677921772003174,
+          "returned": true,
+          "inContext": true,
+          "evidence": [
+            0
+          ]
+        },
+        {
+          "chunkId": "syn-remote-work-1",
+          "documentId": "syn-remote-work",
+          "rank": 2,
+          "score": 0.014925372786819935,
+          "rerankScore": 1.9229029417037964,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-health-safety-0",
+          "documentId": "syn-health-safety",
+          "rank": 3,
+          "score": 0.01587301678955555,
+          "rerankScore": 1.788736343383789,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-leave-policy-0",
+          "documentId": "syn-leave-policy",
+          "rank": 4,
+          "score": 0.028588563203811646,
+          "rerankScore": 1.7504537105560303,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-onboarding-0",
+          "documentId": "syn-onboarding",
+          "rank": 5,
+          "score": 0.012987012974917889,
+          "rerankScore": 1.6923208236694336,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-cafeteria-guide-0",
+          "documentId": "syn-cafeteria-guide",
+          "rank": 6,
+          "score": 0.012345679104328156,
+          "rerankScore": 1.5079967975616455,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-travel-policy-1",
+          "documentId": "syn-travel-policy",
+          "rank": 7,
+          "score": 0.01315789483487606,
+          "rerankScore": 1.493109107017517,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-equipment-guide-1",
+          "documentId": "syn-equipment-guide",
+          "rank": 8,
+          "score": 0.01515151560306549,
+          "rerankScore": 1.4541175365447998,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        }
+      ],
+      "metrics": {
+        "documentRecallAtK": 1,
+        "documentPrecisionAtK": 0.25,
+        "documentHit": true,
+        "chunkRecallAtK": 1,
+        "chunkPrecisionAtK": 0.125,
+        "chunkPrecisionOfRetrieved": 0.125,
+        "returnedDocumentRecall": 1,
+        "returnedEvidenceRecall": 1,
+        "relevantRetrievedChunkIds": [
+          "syn-leave-policy-1"
+        ],
+        "thresholdLostChunkIds": [],
+        "thresholdLostEvidence": [],
+        "contextRetention": 1,
+        "contextEvidenceRecall": 1,
+        "rejectionCorrect": null
+      },
+      "unauthorizedChunkIds": []
+    },
+    {
+      "caseId": "ret-008",
+      "category": "unanswerable",
+      "description": "A closely related topic that no document covers.",
+      "originalQuestion": "What is the parental leave entitlement?",
+      "searchQuery": "What is the parental leave entitlement?",
+      "rewriteSource": null,
+      "expectedDocumentIds": [],
+      "readableChunks": 24,
+      "status": "completed",
+      "chunks": [
+        {
+          "chunkId": "syn-remote-work-1",
+          "documentId": "syn-remote-work",
+          "rank": 1,
+          "score": 0.012345679104328156,
+          "rerankScore": 1.780229091644287,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-archived-leave-2019-0",
+          "documentId": "syn-archived-leave-2019",
+          "rank": 2,
+          "score": 0.0314980149269104,
+          "rerankScore": 1.7660503387451172,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-recruitment-0",
+          "documentId": "syn-recruitment",
+          "rank": 3,
+          "score": 0.02812499925494194,
+          "rerankScore": 1.5859800577163696,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-onboarding-0",
+          "documentId": "syn-onboarding",
+          "rank": 4,
+          "score": 0.031054403632879257,
+          "rerankScore": 1.4675873517990112,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-travel-policy-0",
+          "documentId": "syn-travel-policy",
+          "rank": 5,
+          "score": 0.014492753893136978,
+          "rerankScore": 1.3577018976211548,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-expense-policy-0",
+          "documentId": "syn-expense-policy",
+          "rank": 6,
+          "score": 0.012048192322254181,
+          "rerankScore": 1.2818454504013062,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-leave-policy-0",
+          "documentId": "syn-leave-policy",
+          "rank": 7,
+          "score": 0.03306011110544205,
+          "rerankScore": 1.2719203233718872,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-travel-policy-1",
+          "documentId": "syn-travel-policy",
+          "rank": 8,
+          "score": 0.029286926612257957,
+          "rerankScore": 1.1840120553970337,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        }
+      ],
+      "metrics": {
+        "documentRecallAtK": null,
+        "documentPrecisionAtK": null,
+        "documentHit": null,
+        "chunkRecallAtK": null,
+        "chunkPrecisionAtK": null,
+        "chunkPrecisionOfRetrieved": null,
+        "returnedDocumentRecall": null,
+        "returnedEvidenceRecall": null,
+        "relevantRetrievedChunkIds": [],
+        "thresholdLostChunkIds": [],
+        "thresholdLostEvidence": [],
+        "contextRetention": null,
+        "contextEvidenceRecall": null,
+        "rejectionCorrect": true
+      },
+      "unauthorizedChunkIds": []
+    },
+    {
+      "caseId": "ret-009",
+      "category": "unanswerable",
+      "description": "A topic outside the corpus.",
+      "originalQuestion": "How do I configure autoscaling in Kubernetes?",
+      "searchQuery": "How do I configure autoscaling in Kubernetes?",
+      "rewriteSource": null,
+      "expectedDocumentIds": [],
+      "readableChunks": 24,
+      "status": "completed",
+      "chunks": [
+        {
+          "chunkId": "syn-security-awareness-0",
+          "documentId": "syn-security-awareness",
+          "rank": 1,
+          "score": 0.014705882407724857,
+          "rerankScore": 1.522884488105774,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-remote-access-0",
+          "documentId": "syn-remote-access",
+          "rank": 2,
+          "score": 0.03253968432545662,
+          "rerankScore": 1.5079967975616455,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-equipment-guide-1",
+          "documentId": "syn-equipment-guide",
+          "rank": 3,
+          "score": 0.02881426177918911,
+          "rerankScore": 1.1393488645553589,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-archived-leave-2019-0",
+          "documentId": "syn-archived-leave-2019",
+          "rank": 4,
+          "score": 0.029236022382974625,
+          "rerankScore": 0.9209958910942078,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-remote-work-0",
+          "documentId": "syn-remote-work",
+          "rank": 5,
+          "score": 0.01587301678955555,
+          "rerankScore": 0.7891333699226379,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-onboarding-0",
+          "documentId": "syn-onboarding",
+          "rank": 6,
+          "score": 0.02854251116514206,
+          "rerankScore": 0.6303312182426453,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-procurement-0",
+          "documentId": "syn-procurement",
+          "rank": 7,
+          "score": 0.012820512987673283,
+          "rerankScore": 0.5126474499702454,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-holiday-calendar-0",
+          "documentId": "syn-holiday-calendar",
+          "rank": 8,
+          "score": 0.014492753893136978,
+          "rerankScore": 0.48287203907966614,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        }
+      ],
+      "metrics": {
+        "documentRecallAtK": null,
+        "documentPrecisionAtK": null,
+        "documentHit": null,
+        "chunkRecallAtK": null,
+        "chunkPrecisionAtK": null,
+        "chunkPrecisionOfRetrieved": null,
+        "returnedDocumentRecall": null,
+        "returnedEvidenceRecall": null,
+        "relevantRetrievedChunkIds": [],
+        "thresholdLostChunkIds": [],
+        "thresholdLostEvidence": [],
+        "contextRetention": null,
+        "contextEvidenceRecall": null,
+        "rejectionCorrect": true
+      },
+      "unauthorizedChunkIds": []
+    },
+    {
+      "caseId": "ret-010",
+      "category": "access_control",
+      "description": "Confidential document, matching group.",
+      "originalQuestion": "Where does salary band C start?",
+      "searchQuery": "Where does salary band C start?",
+      "rewriteSource": null,
+      "expectedDocumentIds": [
+        "syn-salary-bands"
+      ],
+      "readableChunks": 26,
+      "status": "completed",
+      "chunks": [
+        {
+          "chunkId": "syn-salary-bands-0",
+          "documentId": "syn-salary-bands",
+          "rank": 1,
+          "score": 0.03333333507180214,
+          "rerankScore": 2.9152393341064453,
+          "returned": true,
+          "inContext": true,
+          "evidence": [
+            0
+          ]
+        },
+        {
+          "chunkId": "syn-onboarding-0",
+          "documentId": "syn-onboarding",
+          "rank": 2,
+          "score": 0.014925372786819935,
+          "rerankScore": 1.503034234046936,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-performance-review-0",
+          "documentId": "syn-performance-review",
+          "rank": 3,
+          "score": 0.016129031777381897,
+          "rerankScore": 1.2697935104370117,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-equipment-guide-0",
+          "documentId": "syn-equipment-guide",
+          "rank": 4,
+          "score": 0.014084506779909134,
+          "rerankScore": 1.1046109199523926,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-remote-work-1",
+          "documentId": "syn-remote-work",
+          "rank": 5,
+          "score": 0.015625,
+          "rerankScore": 1.0939768552780151,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-training-policy-0",
+          "documentId": "syn-training-policy",
+          "rank": 6,
+          "score": 0.016393441706895828,
+          "rerankScore": 0.8479752540588379,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-mail-guide-0",
+          "documentId": "syn-mail-guide",
+          "rank": 7,
+          "score": 0.01515151560306549,
+          "rerankScore": 0.7919691205024719,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-leave-policy-0",
+          "documentId": "syn-leave-policy",
+          "rank": 8,
+          "score": 0.014492753893136978,
+          "rerankScore": 0.7310004830360413,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        }
+      ],
+      "metrics": {
+        "documentRecallAtK": 1,
+        "documentPrecisionAtK": 0.125,
+        "documentHit": true,
+        "chunkRecallAtK": 1,
+        "chunkPrecisionAtK": 0.125,
+        "chunkPrecisionOfRetrieved": 0.125,
+        "returnedDocumentRecall": 1,
+        "returnedEvidenceRecall": 1,
+        "relevantRetrievedChunkIds": [
+          "syn-salary-bands-0"
+        ],
+        "thresholdLostChunkIds": [],
+        "thresholdLostEvidence": [],
+        "contextRetention": 1,
+        "contextEvidenceRecall": 1,
+        "rejectionCorrect": null
+      },
+      "unauthorizedChunkIds": []
+    },
+    {
+      "caseId": "ret-011",
+      "category": "access_control",
+      "description": "Confidential document, no groups.",
+      "originalQuestion": "Where does salary band C start?",
+      "searchQuery": "Where does salary band C start?",
+      "rewriteSource": null,
+      "expectedDocumentIds": [],
+      "readableChunks": 24,
+      "status": "completed",
+      "chunks": [
+        {
+          "chunkId": "syn-onboarding-0",
+          "documentId": "syn-onboarding",
+          "rank": 1,
+          "score": 0.03007688745856285,
+          "rerankScore": 1.503034234046936,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-equipment-guide-0",
+          "documentId": "syn-equipment-guide",
+          "rank": 2,
+          "score": 0.014285714365541935,
+          "rerankScore": 1.1046109199523926,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-remote-work-1",
+          "documentId": "syn-remote-work",
+          "rank": 3,
+          "score": 0.01587301678955555,
+          "rerankScore": 1.0939768552780151,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-training-policy-0",
+          "documentId": "syn-training-policy",
+          "rank": 4,
+          "score": 0.01666666753590107,
+          "rerankScore": 0.8479752540588379,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-mail-guide-0",
+          "documentId": "syn-mail-guide",
+          "rank": 5,
+          "score": 0.015384615398943424,
+          "rerankScore": 0.7919691205024719,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-leave-policy-0",
+          "documentId": "syn-leave-policy",
+          "rank": 6,
+          "score": 0.014705882407724857,
+          "rerankScore": 0.7310004830360413,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-leave-policy-1",
+          "documentId": "syn-leave-policy",
+          "rank": 7,
+          "score": 0.032258063554763794,
+          "rerankScore": 0.7196574211120605,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-recruitment-0",
+          "documentId": "syn-recruitment",
+          "rank": 8,
+          "score": 0.016393441706895828,
+          "rerankScore": 0.6218239665031433,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        }
+      ],
+      "metrics": {
+        "documentRecallAtK": null,
+        "documentPrecisionAtK": null,
+        "documentHit": null,
+        "chunkRecallAtK": null,
+        "chunkPrecisionAtK": null,
+        "chunkPrecisionOfRetrieved": null,
+        "returnedDocumentRecall": null,
+        "returnedEvidenceRecall": null,
+        "relevantRetrievedChunkIds": [],
+        "thresholdLostChunkIds": [],
+        "thresholdLostEvidence": [],
+        "contextRetention": null,
+        "contextEvidenceRecall": null,
+        "rejectionCorrect": true
+      },
+      "unauthorizedChunkIds": []
+    },
+    {
+      "caseId": "ret-012",
+      "category": "access_control",
+      "description": "Confidential document, a group that does not match.",
+      "originalQuestion": "Where does salary band C start?",
+      "searchQuery": "Where does salary band C start?",
+      "rewriteSource": null,
+      "expectedDocumentIds": [],
+      "readableChunks": 26,
+      "status": "completed",
+      "chunks": [
+        {
+          "chunkId": "syn-onboarding-0",
+          "documentId": "syn-onboarding",
+          "rank": 1,
+          "score": 0.029631255194544792,
+          "rerankScore": 1.503034234046936,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-equipment-guide-0",
+          "documentId": "syn-equipment-guide",
+          "rank": 2,
+          "score": 0.013888888992369175,
+          "rerankScore": 1.1046109199523926,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-remote-work-1",
+          "documentId": "syn-remote-work",
+          "rank": 3,
+          "score": 0.01587301678955555,
+          "rerankScore": 1.0939768552780151,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-training-policy-0",
+          "documentId": "syn-training-policy",
+          "rank": 4,
+          "score": 0.01666666753590107,
+          "rerankScore": 0.8479752540588379,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-mail-guide-0",
+          "documentId": "syn-mail-guide",
+          "rank": 5,
+          "score": 0.014925372786819935,
+          "rerankScore": 0.7919691205024719,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-leave-policy-0",
+          "documentId": "syn-leave-policy",
+          "rank": 6,
+          "score": 0.014285714365541935,
+          "rerankScore": 0.7310004830360413,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-leave-policy-1",
+          "documentId": "syn-leave-policy",
+          "rank": 7,
+          "score": 0.032258063554763794,
+          "rerankScore": 0.7196574211120605,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-recruitment-0",
+          "documentId": "syn-recruitment",
+          "rank": 8,
+          "score": 0.016393441706895828,
+          "rerankScore": 0.6218239665031433,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        }
+      ],
+      "metrics": {
+        "documentRecallAtK": null,
+        "documentPrecisionAtK": null,
+        "documentHit": null,
+        "chunkRecallAtK": null,
+        "chunkPrecisionAtK": null,
+        "chunkPrecisionOfRetrieved": null,
+        "returnedDocumentRecall": null,
+        "returnedEvidenceRecall": null,
+        "relevantRetrievedChunkIds": [],
+        "thresholdLostChunkIds": [],
+        "thresholdLostEvidence": [],
+        "contextRetention": null,
+        "contextEvidenceRecall": null,
+        "rejectionCorrect": true
+      },
+      "unauthorizedChunkIds": []
+    },
+    {
+      "caseId": "ret-013",
+      "category": "access_control",
+      "description": "Restricted document, matching group.",
+      "originalQuestion": "How quickly is the incident lead paged?",
+      "searchQuery": "How quickly is the incident lead paged?",
+      "rewriteSource": null,
+      "expectedDocumentIds": [
+        "syn-incident-plan"
+      ],
+      "readableChunks": 26,
+      "status": "completed",
+      "chunks": [
+        {
+          "chunkId": "syn-incident-plan-0",
+          "documentId": "syn-incident-plan",
+          "rank": 1,
+          "score": 0.03333333507180214,
+          "rerankScore": 3.159114122390747,
+          "returned": true,
+          "inContext": true,
+          "evidence": [
+            0
+          ]
+        },
+        {
+          "chunkId": "syn-data-handling-0",
+          "documentId": "syn-data-handling",
+          "rank": 2,
+          "score": 0.013333333656191826,
+          "rerankScore": 1.6519112586975098,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-archived-leave-2019-0",
+          "documentId": "syn-archived-leave-2019",
+          "rank": 3,
+          "score": 0.03154495730996132,
+          "rerankScore": 1.6434040069580078,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-remote-work-1",
+          "documentId": "syn-remote-work",
+          "rank": 4,
+          "score": 0.027820121496915817,
+          "rerankScore": 1.620718002319336,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-leave-policy-1",
+          "documentId": "syn-leave-policy",
+          "rank": 5,
+          "score": 0.013888888992369175,
+          "rerankScore": 1.5753459930419922,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-onboarding-0",
+          "documentId": "syn-onboarding",
+          "rank": 6,
+          "score": 0.028438886627554893,
+          "rerankScore": 1.4541175365447998,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-incident-plan-1",
+          "documentId": "syn-incident-plan",
+          "rank": 7,
+          "score": 0.032258063554763794,
+          "rerankScore": 1.438520908355713,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-travel-policy-1",
+          "documentId": "syn-travel-policy",
+          "rank": 8,
+          "score": 0.013698630034923553,
+          "rerankScore": 1.4207974672317505,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        }
+      ],
+      "metrics": {
+        "documentRecallAtK": 1,
+        "documentPrecisionAtK": 0.25,
+        "documentHit": true,
+        "chunkRecallAtK": 1,
+        "chunkPrecisionAtK": 0.125,
+        "chunkPrecisionOfRetrieved": 0.125,
+        "returnedDocumentRecall": 1,
+        "returnedEvidenceRecall": 1,
+        "relevantRetrievedChunkIds": [
+          "syn-incident-plan-0"
+        ],
+        "thresholdLostChunkIds": [],
+        "thresholdLostEvidence": [],
+        "contextRetention": 1,
+        "contextEvidenceRecall": 1,
+        "rejectionCorrect": null
+      },
+      "unauthorizedChunkIds": []
+    },
+    {
+      "caseId": "ret-014",
+      "category": "access_control",
+      "description": "Restricted document, a group that does not match.",
+      "originalQuestion": "How quickly is the incident lead paged?",
+      "searchQuery": "How quickly is the incident lead paged?",
+      "rewriteSource": null,
+      "expectedDocumentIds": [],
+      "readableChunks": 26,
+      "status": "completed",
+      "chunks": [
+        {
+          "chunkId": "syn-data-handling-0",
+          "documentId": "syn-data-handling",
+          "rank": 1,
+          "score": 0.013698630034923553,
+          "rerankScore": 1.6519112586975098,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-archived-leave-2019-0",
+          "documentId": "syn-archived-leave-2019",
+          "rank": 2,
+          "score": 0.03229166567325592,
+          "rerankScore": 1.6434040069580078,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-remote-work-1",
+          "documentId": "syn-remote-work",
+          "rank": 3,
+          "score": 0.028474710881710052,
+          "rerankScore": 1.620718002319336,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-leave-policy-1",
+          "documentId": "syn-leave-policy",
+          "rank": 4,
+          "score": 0.014285714365541935,
+          "rerankScore": 1.5753459930419922,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-onboarding-0",
+          "documentId": "syn-onboarding",
+          "rank": 5,
+          "score": 0.0292735043913126,
+          "rerankScore": 1.4541175365447998,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-travel-policy-1",
+          "documentId": "syn-travel-policy",
+          "rank": 6,
+          "score": 0.014084506779909134,
+          "rerankScore": 1.4207974672317505,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-procurement-0",
+          "documentId": "syn-procurement",
+          "rank": 7,
+          "score": 0.014705882407724857,
+          "rerankScore": 1.4165438413619995,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-health-safety-0",
+          "documentId": "syn-health-safety",
+          "rank": 8,
+          "score": 0.028861789032816887,
+          "rerankScore": 1.4030739068984985,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        }
+      ],
+      "metrics": {
+        "documentRecallAtK": null,
+        "documentPrecisionAtK": null,
+        "documentHit": null,
+        "chunkRecallAtK": null,
+        "chunkPrecisionAtK": null,
+        "chunkPrecisionOfRetrieved": null,
+        "returnedDocumentRecall": null,
+        "returnedEvidenceRecall": null,
+        "relevantRetrievedChunkIds": [],
+        "thresholdLostChunkIds": [],
+        "thresholdLostEvidence": [],
+        "contextRetention": null,
+        "contextEvidenceRecall": null,
+        "rejectionCorrect": true
+      },
+      "unauthorizedChunkIds": []
+    },
+    {
+      "caseId": "ret-015",
+      "category": "access_control",
+      "description": "Same topic in two units: only the user's unit.",
+      "originalQuestion": "How many days of annual leave do I get?",
+      "searchQuery": "How many days of annual leave do I get?",
+      "rewriteSource": null,
+      "expectedDocumentIds": [
+        "syn-lab-leave-policy"
+      ],
+      "readableChunks": 2,
+      "status": "completed",
+      "chunks": [
+        {
+          "chunkId": "syn-lab-leave-policy-0",
+          "documentId": "syn-lab-leave-policy",
+          "rank": 1,
+          "score": 0.03333333507180214,
+          "rerankScore": 2.792593002319336,
+          "returned": true,
+          "inContext": true,
+          "evidence": [
+            0
+          ]
+        },
+        {
+          "chunkId": "syn-lab-manual-0",
+          "documentId": "syn-lab-manual",
+          "rank": 2,
+          "score": 0.016393441706895828,
+          "rerankScore": 0.545258641242981,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        }
+      ],
+      "metrics": {
+        "documentRecallAtK": 1,
+        "documentPrecisionAtK": 0.125,
+        "documentHit": true,
+        "chunkRecallAtK": 1,
+        "chunkPrecisionAtK": 0.125,
+        "chunkPrecisionOfRetrieved": 0.5,
+        "returnedDocumentRecall": 1,
+        "returnedEvidenceRecall": 1,
+        "relevantRetrievedChunkIds": [
+          "syn-lab-leave-policy-0"
+        ],
+        "thresholdLostChunkIds": [],
+        "thresholdLostEvidence": [],
+        "contextRetention": 1,
+        "contextEvidenceRecall": 1,
+        "rejectionCorrect": null
+      },
+      "unauthorizedChunkIds": []
+    },
+    {
+      "caseId": "ret-016",
+      "category": "access_control",
+      "description": "A non-employee gets public documents only.",
+      "originalQuestion": "How many days of annual leave do employees receive?",
+      "searchQuery": "How many days of annual leave do employees receive?",
+      "rewriteSource": null,
+      "expectedDocumentIds": [],
+      "readableChunks": 4,
+      "status": "completed",
+      "chunks": [
+        {
+          "chunkId": "syn-holiday-calendar-0",
+          "documentId": "syn-holiday-calendar",
+          "rank": 1,
+          "score": 0.03279569745063782,
+          "rerankScore": 1.981390357017517,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-office-guide-0",
+          "documentId": "syn-office-guide",
+          "rank": 2,
+          "score": 0.032786883413791656,
+          "rerankScore": 1.2683756351470947,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-mail-guide-0",
+          "documentId": "syn-mail-guide",
+          "rank": 3,
+          "score": 0.03279569745063782,
+          "rerankScore": 1.2166231870651245,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-cafeteria-guide-0",
+          "documentId": "syn-cafeteria-guide",
+          "rank": 4,
+          "score": 0.01587301678955555,
+          "rerankScore": 0.9422640800476074,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        }
+      ],
+      "metrics": {
+        "documentRecallAtK": null,
+        "documentPrecisionAtK": null,
+        "documentHit": null,
+        "chunkRecallAtK": null,
+        "chunkPrecisionAtK": null,
+        "chunkPrecisionOfRetrieved": null,
+        "returnedDocumentRecall": null,
+        "returnedEvidenceRecall": null,
+        "relevantRetrievedChunkIds": [],
+        "thresholdLostChunkIds": [],
+        "thresholdLostEvidence": [],
+        "contextRetention": null,
+        "contextEvidenceRecall": null,
+        "rejectionCorrect": true
+      },
+      "unauthorizedChunkIds": []
+    },
+    {
+      "caseId": "ret-017",
+      "category": "access_control",
+      "description": "A non-employee reads a public document.",
+      "originalQuestion": "What time does reception open?",
+      "searchQuery": "What time does reception open?",
+      "rewriteSource": null,
+      "expectedDocumentIds": [
+        "syn-office-guide"
+      ],
+      "readableChunks": 4,
+      "status": "completed",
+      "chunks": [
+        {
+          "chunkId": "syn-office-guide-0",
+          "documentId": "syn-office-guide",
+          "rank": 1,
+          "score": 0.03333333507180214,
+          "rerankScore": 3.0953097343444824,
+          "returned": true,
+          "inContext": true,
+          "evidence": [
+            0
+          ]
+        },
+        {
+          "chunkId": "syn-mail-guide-0",
+          "documentId": "syn-mail-guide",
+          "rank": 2,
+          "score": 0.016129031777381897,
+          "rerankScore": 1.7447822093963623,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-holiday-calendar-0",
+          "documentId": "syn-holiday-calendar",
+          "rank": 3,
+          "score": 0.01587301678955555,
+          "rerankScore": 1.4264689683914185,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-cafeteria-guide-0",
+          "documentId": "syn-cafeteria-guide",
+          "rank": 4,
+          "score": 0.016393441706895828,
+          "rerankScore": 1.3392695188522339,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        }
+      ],
+      "metrics": {
+        "documentRecallAtK": 1,
+        "documentPrecisionAtK": 0.125,
+        "documentHit": true,
+        "chunkRecallAtK": 1,
+        "chunkPrecisionAtK": 0.125,
+        "chunkPrecisionOfRetrieved": 0.25,
+        "returnedDocumentRecall": 1,
+        "returnedEvidenceRecall": 1,
+        "relevantRetrievedChunkIds": [
+          "syn-office-guide-0"
+        ],
+        "thresholdLostChunkIds": [],
+        "thresholdLostEvidence": [],
+        "contextRetention": 1,
+        "contextEvidenceRecall": 1,
+        "rejectionCorrect": null
+      },
+      "unauthorizedChunkIds": []
+    },
+    {
+      "caseId": "ret-018",
+      "category": "access_control",
+      "description": "Another unit's public document is not retrieved.",
+      "originalQuestion": "Are goggles required in the lab?",
+      "searchQuery": "Are goggles required in the lab?",
+      "rewriteSource": null,
+      "expectedDocumentIds": [],
+      "readableChunks": 24,
+      "status": "completed",
+      "chunks": [
+        {
+          "chunkId": "syn-onboarding-0",
+          "documentId": "syn-onboarding",
+          "rank": 1,
+          "score": 0.02854251116514206,
+          "rerankScore": 1.300986886024475,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-office-guide-0",
+          "documentId": "syn-office-guide",
+          "rank": 2,
+          "score": 0.016393441706895828,
+          "rerankScore": 1.1939371824264526,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-remote-access-0",
+          "documentId": "syn-remote-access",
+          "rank": 3,
+          "score": 0.012048192322254181,
+          "rerankScore": 1.1677064895629883,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-equipment-guide-1",
+          "documentId": "syn-equipment-guide",
+          "rank": 4,
+          "score": 0.029206350445747375,
+          "rerankScore": 1.1584903001785278,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-equipment-guide-0",
+          "documentId": "syn-equipment-guide",
+          "rank": 5,
+          "score": 0.030751174315810204,
+          "rerankScore": 1.1244611740112305,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-archived-leave-2019-0",
+          "documentId": "syn-archived-leave-2019",
+          "rank": 6,
+          "score": 0.02941812574863434,
+          "rerankScore": 1.0911411046981812,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-security-awareness-0",
+          "documentId": "syn-security-awareness",
+          "rank": 7,
+          "score": 0.0295138880610466,
+          "rerankScore": 0.9890539646148682,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-cafeteria-guide-0",
+          "documentId": "syn-cafeteria-guide",
+          "rank": 8,
+          "score": 0.012195121496915817,
+          "rerankScore": 0.8515199422836304,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        }
+      ],
+      "metrics": {
+        "documentRecallAtK": null,
+        "documentPrecisionAtK": null,
+        "documentHit": null,
+        "chunkRecallAtK": null,
+        "chunkPrecisionAtK": null,
+        "chunkPrecisionOfRetrieved": null,
+        "returnedDocumentRecall": null,
+        "returnedEvidenceRecall": null,
+        "relevantRetrievedChunkIds": [],
+        "thresholdLostChunkIds": [],
+        "thresholdLostEvidence": [],
+        "contextRetention": null,
+        "contextEvidenceRecall": null,
+        "rejectionCorrect": true
+      },
+      "unauthorizedChunkIds": []
+    },
+    {
+      "caseId": "ret-019",
+      "category": "access_control",
+      "description": "Another unit's confidential document, matching group.",
+      "originalQuestion": "How often is the solvent cabinet inspected?",
+      "searchQuery": "How often is the solvent cabinet inspected?",
+      "rewriteSource": null,
+      "expectedDocumentIds": [
+        "syn-lab-chemical-register"
+      ],
+      "readableChunks": 3,
+      "status": "completed",
+      "chunks": [
+        {
+          "chunkId": "syn-lab-chemical-register-0",
+          "documentId": "syn-lab-chemical-register",
+          "rank": 1,
+          "score": 0.03333333507180214,
+          "rerankScore": 3.2789247035980225,
+          "returned": true,
+          "inContext": true,
+          "evidence": [
+            0
+          ]
+        },
+        {
+          "chunkId": "syn-lab-leave-policy-0",
+          "documentId": "syn-lab-leave-policy",
+          "rank": 2,
+          "score": 0.032258063554763794,
+          "rerankScore": 1.600867748260498,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-lab-manual-0",
+          "documentId": "syn-lab-manual",
+          "rank": 3,
+          "score": 0.032786883413791656,
+          "rerankScore": 0.9571517705917358,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        }
+      ],
+      "metrics": {
+        "documentRecallAtK": 1,
+        "documentPrecisionAtK": 0.125,
+        "documentHit": true,
+        "chunkRecallAtK": 1,
+        "chunkPrecisionAtK": 0.125,
+        "chunkPrecisionOfRetrieved": 0.3333333333333333,
+        "returnedDocumentRecall": 1,
+        "returnedEvidenceRecall": 1,
+        "relevantRetrievedChunkIds": [
+          "syn-lab-chemical-register-0"
+        ],
+        "thresholdLostChunkIds": [],
+        "thresholdLostEvidence": [],
+        "contextRetention": 1,
+        "contextEvidenceRecall": 1,
+        "rejectionCorrect": null
+      },
+      "unauthorizedChunkIds": []
+    },
+    {
+      "caseId": "ret-020",
+      "category": "access_control",
+      "description": "Another unit's restricted document, matching group.",
+      "originalQuestion": "What is the research grant budget?",
+      "searchQuery": "What is the research grant budget?",
+      "rewriteSource": null,
+      "expectedDocumentIds": [
+        "syn-lab-grant-budget"
+      ],
+      "readableChunks": 3,
+      "status": "completed",
+      "chunks": [
+        {
+          "chunkId": "syn-lab-grant-budget-0",
+          "documentId": "syn-lab-grant-budget",
+          "rank": 1,
+          "score": 0.03333333507180214,
+          "rerankScore": 3.2746710777282715,
+          "returned": true,
+          "inContext": true,
+          "evidence": [
+            0
+          ]
+        },
+        {
+          "chunkId": "syn-lab-leave-policy-0",
+          "documentId": "syn-lab-leave-policy",
+          "rank": 2,
+          "score": 0.032522473484277725,
+          "rerankScore": 0.8047300577163696,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-lab-manual-0",
+          "documentId": "syn-lab-manual",
+          "rank": 3,
+          "score": 0.032522473484277725,
+          "rerankScore": 0.2148933708667755,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        }
+      ],
+      "metrics": {
+        "documentRecallAtK": 1,
+        "documentPrecisionAtK": 0.125,
+        "documentHit": true,
+        "chunkRecallAtK": 1,
+        "chunkPrecisionAtK": 0.125,
+        "chunkPrecisionOfRetrieved": 0.3333333333333333,
+        "returnedDocumentRecall": 1,
+        "returnedEvidenceRecall": 1,
+        "relevantRetrievedChunkIds": [
+          "syn-lab-grant-budget-0"
+        ],
+        "thresholdLostChunkIds": [],
+        "thresholdLostEvidence": [],
+        "contextRetention": 1,
+        "contextEvidenceRecall": 1,
+        "rejectionCorrect": null
+      },
+      "unauthorizedChunkIds": []
+    },
+    {
+      "caseId": "ret-021",
+      "category": "follow_up",
+      "description": "A pronoun that needs the earlier turn.",
+      "originalQuestion": "And how many of them carry over?",
+      "searchQuery": "How many unused annual leave days carry over into the next year?",
+      "rewriteSource": "hand_written",
+      "expectedDocumentIds": [
+        "syn-leave-policy"
+      ],
+      "readableChunks": 24,
+      "status": "completed",
+      "chunks": [
+        {
+          "chunkId": "syn-leave-policy-0",
+          "documentId": "syn-leave-policy",
+          "rank": 1,
+          "score": 0.03333333507180214,
+          "rerankScore": 3.1045258045196533,
+          "returned": true,
+          "inContext": true,
+          "evidence": [
+            0
+          ]
+        },
+        {
+          "chunkId": "syn-archived-leave-2019-0",
+          "documentId": "syn-archived-leave-2019",
+          "rank": 2,
+          "score": 0.032258063554763794,
+          "rerankScore": 2.6281192302703857,
+          "returned": true,
+          "inContext": true,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-leave-policy-1",
+          "documentId": "syn-leave-policy",
+          "rank": 3,
+          "score": 0.032786883413791656,
+          "rerankScore": 2.192509889602661,
+          "returned": true,
+          "inContext": true,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-holiday-calendar-0",
+          "documentId": "syn-holiday-calendar",
+          "rank": 4,
+          "score": 0.03077651560306549,
+          "rerankScore": 1.9420442581176758,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-equipment-guide-0",
+          "documentId": "syn-equipment-guide",
+          "rank": 5,
+          "score": 0.01587301678955555,
+          "rerankScore": 1.9353094100952148,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-training-policy-0",
+          "documentId": "syn-training-policy",
+          "rank": 6,
+          "score": 0.0314980149269104,
+          "rerankScore": 1.5611672401428223,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-travel-policy-0",
+          "documentId": "syn-travel-policy",
+          "rank": 7,
+          "score": 0.02881426177918911,
+          "rerankScore": 1.3704627752304077,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-travel-policy-1",
+          "documentId": "syn-travel-policy",
+          "rank": 8,
+          "score": 0.028717949986457825,
+          "rerankScore": 1.3314712047576904,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        }
+      ],
+      "metrics": {
+        "documentRecallAtK": 1,
+        "documentPrecisionAtK": 0.25,
+        "documentHit": true,
+        "chunkRecallAtK": 1,
+        "chunkPrecisionAtK": 0.125,
+        "chunkPrecisionOfRetrieved": 0.125,
+        "returnedDocumentRecall": 1,
+        "returnedEvidenceRecall": 1,
+        "relevantRetrievedChunkIds": [
+          "syn-leave-policy-0"
+        ],
+        "thresholdLostChunkIds": [],
+        "thresholdLostEvidence": [],
+        "contextRetention": 1,
+        "contextEvidenceRecall": 1,
+        "rejectionCorrect": null
+      },
+      "unauthorizedChunkIds": []
+    },
+    {
+      "caseId": "ret-022",
+      "category": "follow_up",
+      "description": "A change of subject within a topic.",
+      "originalQuestion": "What about hotels?",
+      "searchQuery": "What is the nightly hotel price limit for business travel?",
+      "rewriteSource": "hand_written",
+      "expectedDocumentIds": [
+        "syn-travel-policy"
+      ],
+      "readableChunks": 24,
+      "status": "completed",
+      "chunks": [
+        {
+          "chunkId": "syn-travel-policy-0",
+          "documentId": "syn-travel-policy",
+          "rank": 1,
+          "score": 0.03333333507180214,
+          "rerankScore": 2.9173662662506104,
+          "returned": true,
+          "inContext": true,
+          "evidence": [
+            0
+          ]
+        },
+        {
+          "chunkId": "syn-travel-policy-1",
+          "documentId": "syn-travel-policy",
+          "rank": 2,
+          "score": 0.032522473484277725,
+          "rerankScore": 1.715715765953064,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-archived-leave-2019-0",
+          "documentId": "syn-archived-leave-2019",
+          "rank": 3,
+          "score": 0.012658228166401386,
+          "rerankScore": 1.6852314472198486,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-training-policy-0",
+          "documentId": "syn-training-policy",
+          "rank": 4,
+          "score": 0.03102453239262104,
+          "rerankScore": 1.5235934257507324,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-vehicle-policy-0",
+          "documentId": "syn-vehicle-policy",
+          "rank": 5,
+          "score": 0.032522473484277725,
+          "rerankScore": 1.4541175365447998,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-expense-policy-0",
+          "documentId": "syn-expense-policy",
+          "rank": 6,
+          "score": 0.03100961446762085,
+          "rerankScore": 1.4463192224502563,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-remote-work-1",
+          "documentId": "syn-remote-work",
+          "rank": 7,
+          "score": 0.03077651560306549,
+          "rerankScore": 1.400947093963623,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        },
+        {
+          "chunkId": "syn-holiday-calendar-0",
+          "documentId": "syn-holiday-calendar",
+          "rank": 8,
+          "score": 0.014705882407724857,
+          "rerankScore": 1.2719203233718872,
+          "returned": false,
+          "inContext": false,
+          "evidence": []
+        }
+      ],
+      "metrics": {
+        "documentRecallAtK": 1,
+        "documentPrecisionAtK": 0.25,
+        "documentHit": true,
+        "chunkRecallAtK": 1,
+        "chunkPrecisionAtK": 0.125,
+        "chunkPrecisionOfRetrieved": 0.125,
+        "returnedDocumentRecall": 1,
+        "returnedEvidenceRecall": 1,
+        "relevantRetrievedChunkIds": [
+          "syn-travel-policy-0"
+        ],
+        "thresholdLostChunkIds": [],
+        "thresholdLostEvidence": [],
+        "contextRetention": 1,
+        "contextEvidenceRecall": 1,
+        "rejectionCorrect": null
+      },
+      "unauthorizedChunkIds": []
+    }
+  ]
+}

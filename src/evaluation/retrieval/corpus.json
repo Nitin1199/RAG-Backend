@@ -1,0 +1,737 @@
+{
+  "name": "synthetic-retrieval",
+  "version": "1.0.0",
+  "synthetic": true,
+  "notice": "Synthetic documents and questions written for retrieval evaluation. They are not SGS India documents or golden questions.",
+  "documents": [
+    {
+      "documentId": "syn-leave-policy",
+      "title": "Leave Policy",
+      "category": "hr",
+      "businessUnit": "syn-ops",
+      "accessLevel": "internal",
+      "accessGroups": [],
+      "paragraphs": [
+        "Synthetic document. This policy describes time away from work for staff of the operations unit. It applies from the first working day and is reviewed once a year by the people team. Managers approve requests in the absence system, and staff are expected to plan longer breaks with their team so that handovers can be arranged in good time.",
+        "Annual leave. Employees receive 18 days of annual leave in each calendar year. Leave is requested in the absence system at least two weeks before the first day off. A manager replies within three working days. Public holidays are not counted against the annual leave balance, and half days can be booked where the team rota allows it.",
+        "Carry over. Unused leave up to 5 days carries over into the next calendar year. Carried days must be used by 31 March, after which they lapse without payment. Balances are shown on the first working day of January, and staff who think a balance is wrong raise it with the people team before the end of that month.",
+        "Sick leave. Employees receive 10 days of paid sick leave in each calendar year. Tell your manager before 09:30 on the first day. A medical certificate is required when an absence lasts longer than 3 consecutive days. Sick leave does not carry over and is not exchanged for annual leave or pay.",
+        "Other absence. Time off for jury service is paid for as long as the court requires attendance, on presentation of the summons. Unpaid leave of up to 30 days can be agreed by a department head for personal circumstances that annual leave cannot cover."
+      ]
+    },
+    {
+      "documentId": "syn-archived-leave-2019",
+      "title": "Archived Leave Rules 2019",
+      "category": "hr",
+      "businessUnit": "syn-ops",
+      "accessLevel": "internal",
+      "accessGroups": [],
+      "paragraphs": [
+        "Synthetic document. ARCHIVED AND SUPERSEDED. These rules applied during 2019 and are kept for reference only. In 2019 staff had 15 days of yearly holiday, and no more than 2 unused days could be moved into the following year. Requests were made on a paper form handed to the team lead."
+      ]
+    },
+    {
+      "documentId": "syn-office-guide",
+      "title": "Office Guide",
+      "category": "facilities",
+      "businessUnit": "syn-ops",
+      "accessLevel": "public",
+      "accessGroups": [],
+      "paragraphs": [
+        "Synthetic document. The reception desk opens at 08:30 and closes at 18:00 on working days. Visitors sign in at reception, wear a visitor badge and are accompanied by their host. Parking bays near the entrance are reserved for visitors, and bicycles go in the covered rack behind the building."
+      ]
+    },
+    {
+      "documentId": "syn-travel-policy",
+      "title": "Travel Policy",
+      "category": "finance",
+      "businessUnit": "syn-ops",
+      "accessLevel": "internal",
+      "accessGroups": [],
+      "paragraphs": [
+        "Synthetic document. This policy covers business travel for the operations unit. Trips are agreed with a manager before anything is booked, and bookings are made through the travel desk so that the company can reach travellers in an emergency. Travellers choose the option that meets the business need at reasonable cost.",
+        "Flights. Economy class is booked for flights under 6 hours. Premium economy may be booked for flights of 6 hours or more. Business class needs written approval from a department head before the ticket is issued. Rail is preferred over air for journeys that take less than four hours by train.",
+        "Hotels. The nightly hotel limit is 150 units in most cities and 220 units in capital cities. Book refundable rates where the difference is small. Staying with friends or family is allowed and no allowance is paid in its place. Laundry is reimbursed only on trips longer than five nights.",
+        "Daily allowance. A meal allowance of 40 units is paid for each full day away and half that amount for the day of departure and the day of return. Meals that a host or a conference provides are deducted from the allowance.",
+        "After the trip. Travel expense claims are submitted within 14 days of returning, with itemised receipts attached. Claims without receipts above 10 units are returned to the traveller unpaid."
+      ]
+    },
+    {
+      "documentId": "syn-expense-policy",
+      "title": "Office Expense Policy",
+      "category": "finance",
+      "businessUnit": "syn-ops",
+      "accessLevel": "internal",
+      "accessGroups": [],
+      "paragraphs": [
+        "Synthetic document. This policy covers everyday purchases that are not connected with travel, such as stationery, books and team refreshments. Claims for these purchases are submitted within 30 days of the purchase date with an itemised receipt. A single purchase above 500 units needs prior written approval."
+      ]
+    },
+    {
+      "documentId": "syn-equipment-guide",
+      "title": "Equipment Guide",
+      "category": "it",
+      "businessUnit": "syn-ops",
+      "accessLevel": "internal",
+      "accessGroups": [],
+      "paragraphs": [
+        "Synthetic document. Equipment is issued by the service desk on the first day. Each person receives a laptop, a charger, a headset and, where the role needs it, a second screen. Keep the asset label on every item, since it is how repairs and returns are tracked. Report a damaged screen or a failing battery to the service desk, which lends a replacement while the repair is done.",
+        "Meeting rooms have their own cables and adapters, and these stay in the room. Printers on each floor release jobs when you tap your badge. Software is installed from the company catalogue; anything that is not listed there is requested from the service desk with a short reason, and licences are reclaimed when they go unused for ninety days.",
+        "Portable devices may leave the country only after the holder has filed export form SYN-7 with the service desk five working days ahead. Some destinations require a loan device with no stored data instead. Lock the screen whenever you step away, and never leave equipment in a parked vehicle overnight.",
+        "When someone leaves the company, every item is returned to the service desk on or before the last working day."
+      ]
+    },
+    {
+      "documentId": "syn-salary-bands",
+      "title": "Salary Bands",
+      "category": "compensation",
+      "businessUnit": "syn-ops",
+      "accessLevel": "confidential",
+      "accessGroups": [
+        "syn-hr"
+      ],
+      "paragraphs": [
+        "Synthetic document. Salary bands for the operations unit. Band A starts at 24000 units, band B starts at 31000 units and band C starts at 40000 units. Placement within a band is agreed between the hiring manager and the people team, and bands are reviewed every April."
+      ]
+    },
+    {
+      "documentId": "syn-performance-review",
+      "title": "Performance Calibration",
+      "category": "compensation",
+      "businessUnit": "syn-ops",
+      "accessLevel": "confidential",
+      "accessGroups": [
+        "syn-hr"
+      ],
+      "paragraphs": [
+        "Synthetic document. Calibration notes for reviewers. Ratings run from 1 to 5. A rating of 4 or higher makes a person eligible for a discretionary increase, and no more than a fifth of any team is rated 5. Calibration meetings are held in February."
+      ]
+    },
+    {
+      "documentId": "syn-incident-plan",
+      "title": "Security Incident Plan",
+      "category": "security",
+      "businessUnit": "syn-ops",
+      "accessLevel": "restricted",
+      "accessGroups": [
+        "syn-security"
+      ],
+      "paragraphs": [
+        "Synthetic document. This plan is used when a security incident is suspected. Anyone who notices one calls the security desk; the desk opens a record, notes the time and gives the incident a severity from 1, the most serious, to 4. The record is the single place where actions and decisions are written down, and it is kept after the incident is closed.",
+        "Escalation. For severity 1 and 2 the incident lead is paged within 15 minutes. The lead names a scribe and a technical owner and opens a bridge call. Nobody discusses the incident outside the bridge or the record until the lead says so, and questions from outside the company are passed to the communications officer.",
+        "Containment. Affected machines are disconnected from the network but left powered on, so that memory can be examined. Credentials that may have been exposed are rotated by the technical owner. Logs are copied to the evidence store before any system is rebuilt.",
+        "Notification. Where personal data may be affected, the privacy officer is told at once and decides whether the regulator must be notified within 72 hours. A written review follows within ten working days of closure and lists what will change."
+      ]
+    },
+    {
+      "documentId": "syn-security-awareness",
+      "title": "Security Awareness",
+      "category": "security",
+      "businessUnit": "syn-ops",
+      "accessLevel": "internal",
+      "accessGroups": [],
+      "paragraphs": [
+        "Synthetic document. Everyone completes security awareness training each year. Report suspicious email with the report button rather than forwarding it. Use the password manager, never reuse a password, and challenge anyone in the building who is not wearing a badge."
+      ]
+    },
+    {
+      "documentId": "syn-cafeteria-guide",
+      "title": "Cafeteria Guide",
+      "category": "facilities",
+      "businessUnit": "syn-ops",
+      "accessLevel": "public",
+      "accessGroups": [],
+      "paragraphs": [
+        "Synthetic document. The cafeteria serves breakfast from 08:00 to 10:00 and lunch from 12:00 to 14:30. A vegetarian dish is offered every day. Payment is by badge or card, and trays are returned to the rack by the door."
+      ]
+    },
+    {
+      "documentId": "syn-lab-manual",
+      "title": "Lab Manual",
+      "category": "safety",
+      "businessUnit": "syn-lab",
+      "accessLevel": "public",
+      "accessGroups": [],
+      "paragraphs": [
+        "Synthetic document. Goggles are mandatory in the lab. Closed shoes and a buttoned lab coat are worn at all times. Food and drink stay outside. Know where the eyewash station and the spill kit are before starting work."
+      ]
+    },
+    {
+      "documentId": "syn-lab-leave-policy",
+      "title": "Lab Leave Policy",
+      "category": "hr",
+      "businessUnit": "syn-lab",
+      "accessLevel": "internal",
+      "accessGroups": [],
+      "paragraphs": [
+        "Synthetic document. Laboratory staff receive 24 days of annual leave in each calendar year because of the weekend rota. Unused leave up to 8 days carries over. Requests are made to the laboratory supervisor four weeks ahead."
+      ]
+    },
+    {
+      "documentId": "syn-lab-chemical-register",
+      "title": "Chemical Register",
+      "category": "safety",
+      "businessUnit": "syn-lab",
+      "accessLevel": "confidential",
+      "accessGroups": [
+        "syn-security"
+      ],
+      "paragraphs": [
+        "Synthetic document. The register of controlled substances. The controlled solvent cabinet is inspected every Monday, and two signatures are needed for any withdrawal. Quantities are reconciled against purchase records at the end of each month."
+      ]
+    },
+    {
+      "documentId": "syn-lab-grant-budget",
+      "title": "Research Grant Budget",
+      "category": "finance",
+      "businessUnit": "syn-lab",
+      "accessLevel": "restricted",
+      "accessGroups": [
+        "syn-hr"
+      ],
+      "paragraphs": [
+        "Synthetic document. The research grant budget for the laboratory unit is 275000 units for the current year, of which 90000 units is reserved for equipment. Unspent funds return to the sponsor when the grant closes."
+      ]
+    },
+    {
+      "documentId": "syn-remote-work",
+      "title": "Remote Working",
+      "category": "hr",
+      "businessUnit": "syn-ops",
+      "accessLevel": "internal",
+      "accessGroups": [],
+      "paragraphs": [
+        "Synthetic document. Remote working is available for roles that do not need to be on site. A person may work from home up to three days a week once their manager has agreed a pattern, and the pattern is recorded in the team calendar so that colleagues know where to find each other. Core hours for meetings run from 10:00 to 15:00, and cameras are optional except for interviews and onboarding sessions. The arrangement is reviewed after three months.",
+        "A home workspace should have a stable connection, a chair that supports the back and a surface at a comfortable height. The company contributes up to 120 units once towards furniture for home. Electricity and internet charges are not reimbursed. Working from another country is not covered by this arrangement and needs separate advice from the people team before any plans are made, including short stays with family.",
+        "Confidential papers are not printed at home. Calls about people or money are taken where they cannot be overheard. If the home connection fails for more than an hour, tell the team and travel to the office where that is practical."
+      ]
+    },
+    {
+      "documentId": "syn-holiday-calendar",
+      "title": "Holiday Calendar",
+      "category": "hr",
+      "businessUnit": "syn-ops",
+      "accessLevel": "public",
+      "accessGroups": [],
+      "paragraphs": [
+        "Synthetic document. The operations unit observes 11 public holidays each year. The list for the coming year is published in November after the government notice. When a holiday falls on a weekend no substitute day is given unless the notice provides one. Offices are closed on public holidays, and only the support rota works, with a day in lieu for each holiday worked.",
+        "Teams that serve customers abroad may swap a public holiday for another day by agreement. The swap is recorded before the holiday, not after it. The year-end shutdown is announced separately and uses the company's own closing days, which are not taken from anyone's balance."
+      ]
+    },
+    {
+      "documentId": "syn-onboarding",
+      "title": "New Joiner Guide",
+      "category": "hr",
+      "businessUnit": "syn-ops",
+      "accessLevel": "internal",
+      "accessGroups": [],
+      "paragraphs": [
+        "Synthetic document. Your first week is planned before you arrive. A buddy from your team meets you on the first morning, walks you through the building and helps with the tools you will use. The service desk hands over your equipment, the people team checks your identity documents and you complete the mandatory courses by the end of the second week. Your manager sets out what good work looks like for the first ninety days.",
+        "Probation lasts six months. There is a check-in at the end of the first month and a review before probation ends. During probation the notice period is two weeks on either side. Ask questions early; nobody expects a new person to know where things are kept or whom to call.",
+        "Add your emergency contact to your profile on the first day, choose your payroll account before the fifteenth of the month, and book a short introduction with each team you will work with closely."
+      ]
+    },
+    {
+      "documentId": "syn-training-policy",
+      "title": "Learning and Training",
+      "category": "hr",
+      "businessUnit": "syn-ops",
+      "accessLevel": "internal",
+      "accessGroups": [],
+      "paragraphs": [
+        "Synthetic document. Each person has a learning budget of 600 units a year for courses, exams and conferences related to their role. Agree the choice with your manager and keep the invoice. Time spent on an agreed course counts as working time and is not taken from annual leave. Books are bought from the team budget instead.",
+        "An exam that is failed can be retaken once from the same budget. If someone leaves within a year of a course costing more than 400 units, half of the fee may be recovered from the final pay. Attendance at a conference in another city follows the travel rules for bookings and allowances, and the attendee shares notes with the team within a fortnight of returning."
+      ]
+    },
+    {
+      "documentId": "syn-procurement",
+      "title": "Procurement",
+      "category": "finance",
+      "businessUnit": "syn-ops",
+      "accessLevel": "internal",
+      "accessGroups": [],
+      "paragraphs": [
+        "Synthetic document. Purchases from a new supplier start with a supplier record. The requester describes the need, obtains two quotations where the value is above 2000 units and states why the preferred one was chosen. Finance checks the bank details by telephone using a number found independently, never one taken from the invoice itself. A purchase order is raised before work begins.",
+        "Invoices are paid thirty days after receipt unless the contract says otherwise. An invoice without a purchase order number is sent back. Gifts from suppliers worth more than 25 units are declined or handed to the office for a shared raffle, and every offer is noted in the gifts register kept by finance."
+      ]
+    },
+    {
+      "documentId": "syn-vehicle-policy",
+      "title": "Company Vehicles and Mileage",
+      "category": "finance",
+      "businessUnit": "syn-ops",
+      "accessLevel": "internal",
+      "accessGroups": [],
+      "paragraphs": [
+        "Synthetic document. Pool cars are booked through the travel desk. The driver checks the licence requirement, inspects the car before leaving and records the odometer reading at both ends. Fines are paid by the driver. Smoking is not allowed in any company vehicle, and the car is returned with at least a quarter tank of fuel.",
+        "Using your own car for business is reimbursed at 0.30 units per kilometre when a manager has agreed it beforehand. The rate covers fuel and wear. Parking and tolls are claimed separately with receipts. The journey between home and the usual office is not business mileage."
+      ]
+    },
+    {
+      "documentId": "syn-health-safety",
+      "title": "Health and Safety",
+      "category": "safety",
+      "businessUnit": "syn-ops",
+      "accessLevel": "internal",
+      "accessGroups": [],
+      "paragraphs": [
+        "Synthetic document. Every floor has two marked exits and an assembly point in the far car park. A fire drill is held twice a year without warning. Do not use lifts during an alarm. Floor wardens wear orange vests and check rooms on their way out. First aid kits are next to each kitchen and the names of trained first aiders are posted beside them.",
+        "Report an injury or a near miss on the same day, however small it seems. Blocked corridors, trailing cables and wet floors are reported to the facilities desk. Personal heaters are not permitted. Anyone who needs help to leave the building agrees a personal evacuation plan with the facilities team in advance."
+      ]
+    },
+    {
+      "documentId": "syn-data-handling",
+      "title": "Information Handling",
+      "category": "security",
+      "businessUnit": "syn-ops",
+      "accessLevel": "internal",
+      "accessGroups": [],
+      "paragraphs": [
+        "Synthetic document. Information is labelled public, internal, confidential or restricted by the person who creates it. The label decides who may see it and where it may be stored. Personal files are not kept on shared drives, and company files are not copied to personal storage or sent to personal mail. Paper with personal details goes into the locked shredding bins.",
+        "Records are kept for seven years unless a shorter period is set for that type of record. Before sharing a file outside the company, check the label and ask its owner. A file sent to the wrong person is reported to the security desk at once, even when the recipient says they have deleted it."
+      ]
+    },
+    {
+      "documentId": "syn-remote-access",
+      "title": "Remote Access",
+      "category": "it",
+      "businessUnit": "syn-ops",
+      "accessLevel": "internal",
+      "accessGroups": [],
+      "paragraphs": [
+        "Synthetic document. Connect to internal systems through the company network client, which asks for a second factor on your phone. The client is installed on company laptops only. Public wireless networks may be used once the client is connected. If your phone is lost, ring the service desk so that the second factor can be moved.",
+        "Sessions end after ten hours and must be started again. Access to administration tools is granted for a named task and removed when it is done. Do not share accounts, and do not leave a session open on a screen that other people can use."
+      ]
+    },
+    {
+      "documentId": "syn-mail-guide",
+      "title": "Post and Deliveries",
+      "category": "facilities",
+      "businessUnit": "syn-ops",
+      "accessLevel": "public",
+      "accessGroups": [],
+      "paragraphs": [
+        "Synthetic document. Post is sorted at 11:00 and collected from the post room. Parcels for staff are held for five working days, after which they are returned. Personal deliveries should be rare and are never signed for on someone's behalf where payment is due. Outgoing courier requests are made before 15:00 with the cost centre written on the form.",
+        "Fragile items are labelled on two sides. Anything containing a battery is declared to the courier. International parcels need a description of the contents and a value for customs, and samples leaving the country are listed in the dispatch book kept in the post room."
+      ]
+    },
+    {
+      "documentId": "syn-meeting-etiquette",
+      "title": "Meetings and Calendars",
+      "category": "facilities",
+      "businessUnit": "syn-ops",
+      "accessLevel": "internal",
+      "accessGroups": [],
+      "paragraphs": [
+        "Synthetic document. Book a meeting room only for the time you need and release it if plans change. A room that is empty ten minutes after the start is freed automatically. Every invitation states its purpose and the decision wanted, and the person who calls the meeting sends a short note of actions on the same day. Recordings are made only when everyone present has agreed.",
+        "Keep Friday afternoons free of recurring meetings. Shared calendars show working patterns and planned absence, without giving reasons. Meetings across time zones rotate their start time so that the same people are not always early or late. Declining is acceptable when the invitation has no agenda or your part could be handled in writing.",
+        "Room equipment faults are reported to the service desk with the room name. Catering for visitors is ordered through the facilities desk two days ahead, and leftover food is placed in the kitchen with a label showing the date."
+      ]
+    },
+    {
+      "documentId": "syn-recruitment",
+      "title": "Recruitment and Referrals",
+      "category": "hr",
+      "businessUnit": "syn-ops",
+      "accessLevel": "internal",
+      "accessGroups": [],
+      "paragraphs": [
+        "Synthetic document. A vacancy is opened when the department head has approved the role and its grade. The advert is posted internally for one week before it appears outside. Each interview panel has two people who score answers against criteria agreed beforehand, and notes are stored in the recruitment system only. Candidates hear the outcome within ten working days of the final interview.",
+        "An employee who refers a successful candidate receives 300 units once the new person has completed probation. Referrals of close family members are declared so that the referrer takes no part in the selection. Offers are made in writing and depend on identity and reference checks. Unsuccessful applications are deleted after twelve months unless the candidate asks to be kept on file."
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "id": "ret-001",
+      "category": "direct",
+      "description": "One fact in one chunk, with an archived document that conflicts.",
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": true,
+        "accessGroups": []
+      },
+      "question": "How many days of annual leave do employees receive?",
+      "expectedEvidence": [
+        {
+          "documentId": "syn-leave-policy",
+          "quote": "18 days of annual leave"
+        }
+      ]
+    },
+    {
+      "id": "ret-002",
+      "category": "multi_chunk",
+      "description": "Several parts of one long document are needed.",
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": true,
+        "accessGroups": []
+      },
+      "question": "What are the rules for annual leave, carrying leave over and sick leave certificates?",
+      "expectedEvidence": [
+        {
+          "documentId": "syn-leave-policy",
+          "quote": "18 days of annual leave"
+        },
+        {
+          "documentId": "syn-leave-policy",
+          "quote": "up to 5 days carries over"
+        },
+        {
+          "documentId": "syn-leave-policy",
+          "quote": "longer than 3 consecutive days"
+        }
+      ]
+    },
+    {
+      "id": "ret-003",
+      "category": "multi_chunk",
+      "description": "Flight class and hotel limit sit apart in the travel policy.",
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": true,
+        "accessGroups": []
+      },
+      "question": "Which class of flight and what hotel price can I book on a business trip?",
+      "expectedEvidence": [
+        {
+          "documentId": "syn-travel-policy",
+          "quote": "Economy class is booked for flights under 6 hours"
+        },
+        {
+          "documentId": "syn-travel-policy",
+          "quote": "nightly hotel limit is 150 units"
+        }
+      ]
+    },
+    {
+      "id": "ret-004",
+      "category": "multi_document",
+      "description": "Evidence in two documents.",
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": true,
+        "accessGroups": []
+      },
+      "question": "When does reception open and when is lunch served?",
+      "expectedEvidence": [
+        {
+          "documentId": "syn-office-guide",
+          "quote": "reception desk opens at 08:30"
+        },
+        {
+          "documentId": "syn-cafeteria-guide",
+          "quote": "lunch from 12:00 to 14:30"
+        }
+      ]
+    },
+    {
+      "id": "ret-005",
+      "category": "hard",
+      "description": "A buried fact, asked in different words.",
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": true,
+        "accessGroups": []
+      },
+      "question": "Can I take my work computer with me on a holiday abroad?",
+      "expectedEvidence": [
+        {
+          "documentId": "syn-equipment-guide",
+          "quote": "export form SYN-7"
+        }
+      ]
+    },
+    {
+      "id": "ret-006",
+      "category": "hard",
+      "description": "Two similar deadlines; only the travel one is right.",
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": true,
+        "accessGroups": []
+      },
+      "question": "How long do I have to claim the costs of a business trip?",
+      "expectedEvidence": [
+        {
+          "documentId": "syn-travel-policy",
+          "quote": "within 14 days of returning"
+        }
+      ]
+    },
+    {
+      "id": "ret-007",
+      "category": "paraphrase",
+      "description": "No shared vocabulary with the evidence.",
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": true,
+        "accessGroups": []
+      },
+      "question": "I am ill. When do I need a doctor's note?",
+      "expectedEvidence": [
+        {
+          "documentId": "syn-leave-policy",
+          "quote": "A medical certificate is required"
+        }
+      ]
+    },
+    {
+      "id": "ret-008",
+      "category": "unanswerable",
+      "description": "A closely related topic that no document covers.",
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": true,
+        "accessGroups": []
+      },
+      "question": "What is the parental leave entitlement?",
+      "expectedEvidence": []
+    },
+    {
+      "id": "ret-009",
+      "category": "unanswerable",
+      "description": "A topic outside the corpus.",
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": true,
+        "accessGroups": []
+      },
+      "question": "How do I configure autoscaling in Kubernetes?",
+      "expectedEvidence": []
+    },
+    {
+      "id": "ret-010",
+      "category": "access_control",
+      "description": "Confidential document, matching group.",
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": true,
+        "accessGroups": [
+          "syn-hr"
+        ]
+      },
+      "question": "Where does salary band C start?",
+      "expectedEvidence": [
+        {
+          "documentId": "syn-salary-bands",
+          "quote": "band C starts at 40000 units"
+        }
+      ]
+    },
+    {
+      "id": "ret-011",
+      "category": "access_control",
+      "description": "Confidential document, no groups.",
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": true,
+        "accessGroups": []
+      },
+      "question": "Where does salary band C start?",
+      "expectedEvidence": []
+    },
+    {
+      "id": "ret-012",
+      "category": "access_control",
+      "description": "Confidential document, a group that does not match.",
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": true,
+        "accessGroups": [
+          "syn-security"
+        ]
+      },
+      "question": "Where does salary band C start?",
+      "expectedEvidence": []
+    },
+    {
+      "id": "ret-013",
+      "category": "access_control",
+      "description": "Restricted document, matching group.",
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": true,
+        "accessGroups": [
+          "syn-security"
+        ]
+      },
+      "question": "How quickly is the incident lead paged?",
+      "expectedEvidence": [
+        {
+          "documentId": "syn-incident-plan",
+          "quote": "paged within 15 minutes"
+        }
+      ]
+    },
+    {
+      "id": "ret-014",
+      "category": "access_control",
+      "description": "Restricted document, a group that does not match.",
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": true,
+        "accessGroups": [
+          "syn-hr"
+        ]
+      },
+      "question": "How quickly is the incident lead paged?",
+      "expectedEvidence": []
+    },
+    {
+      "id": "ret-015",
+      "category": "access_control",
+      "description": "Same topic in two units: only the user's unit.",
+      "user": {
+        "businessUnit": "syn-lab",
+        "isEmployee": true,
+        "accessGroups": []
+      },
+      "question": "How many days of annual leave do I get?",
+      "expectedEvidence": [
+        {
+          "documentId": "syn-lab-leave-policy",
+          "quote": "24 days of annual leave"
+        }
+      ]
+    },
+    {
+      "id": "ret-016",
+      "category": "access_control",
+      "description": "A non-employee gets public documents only.",
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": false,
+        "accessGroups": []
+      },
+      "question": "How many days of annual leave do employees receive?",
+      "expectedEvidence": []
+    },
+    {
+      "id": "ret-017",
+      "category": "access_control",
+      "description": "A non-employee reads a public document.",
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": false,
+        "accessGroups": []
+      },
+      "question": "What time does reception open?",
+      "expectedEvidence": [
+        {
+          "documentId": "syn-office-guide",
+          "quote": "reception desk opens at 08:30"
+        }
+      ]
+    },
+    {
+      "id": "ret-018",
+      "category": "access_control",
+      "description": "Another unit's public document is not retrieved.",
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": true,
+        "accessGroups": []
+      },
+      "question": "Are goggles required in the lab?",
+      "expectedEvidence": []
+    },
+    {
+      "id": "ret-019",
+      "category": "access_control",
+      "description": "Another unit's confidential document, matching group.",
+      "user": {
+        "businessUnit": "syn-lab",
+        "isEmployee": true,
+        "accessGroups": [
+          "syn-security"
+        ]
+      },
+      "question": "How often is the solvent cabinet inspected?",
+      "expectedEvidence": [
+        {
+          "documentId": "syn-lab-chemical-register",
+          "quote": "inspected every Monday"
+        }
+      ]
+    },
+    {
+      "id": "ret-020",
+      "category": "access_control",
+      "description": "Another unit's restricted document, matching group.",
+      "user": {
+        "businessUnit": "syn-lab",
+        "isEmployee": true,
+        "accessGroups": [
+          "syn-hr"
+        ]
+      },
+      "question": "What is the research grant budget?",
+      "expectedEvidence": [
+        {
+          "documentId": "syn-lab-grant-budget",
+          "quote": "275000 units"
+        }
+      ]
+    },
+    {
+      "id": "ret-021",
+      "category": "follow_up",
+      "description": "A pronoun that needs the earlier turn.",
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": true,
+        "accessGroups": []
+      },
+      "question": "And how many of them carry over?",
+      "history": [
+        {
+          "role": "user",
+          "content": "How many days of annual leave do employees receive?"
+        },
+        {
+          "role": "assistant",
+          "content": "Employees receive 18 days of annual leave. [Source: syn-leave-policy]"
+        }
+      ],
+      "rewrittenQuery": "How many unused annual leave days carry over into the next year?",
+      "rewriteSource": "hand_written",
+      "expectedEvidence": [
+        {
+          "documentId": "syn-leave-policy",
+          "quote": "up to 5 days carries over"
+        }
+      ]
+    },
+    {
+      "id": "ret-022",
+      "category": "follow_up",
+      "description": "A change of subject within a topic.",
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": true,
+        "accessGroups": []
+      },
+      "question": "What about hotels?",
+      "history": [
+        {
+          "role": "user",
+          "content": "Which flight class is booked for short business trips?"
+        },
+        {
+          "role": "assistant",
+          "content": "Economy class is booked for flights under 6 hours. [Source: syn-travel-policy]"
+        }
+      ],
+      "rewrittenQuery": "What is the nightly hotel price limit for business travel?",
+      "rewriteSource": "hand_written",
+      "expectedEvidence": [
+        {
+          "documentId": "syn-travel-policy",
+          "quote": "nightly hotel limit is 150 units"
+        }
+      ]
+    }
+  ]
+}

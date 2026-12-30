@@ -27,8 +27,17 @@ function round(value: number): number {
 
 export function generateAnswerEvaluationReport(
   run: AnswerEvaluationRun,
-  scorecard: ManualAnswerScorecard,
+  // Left out until this run's answers have been scored.
+  scorecard: ManualAnswerScorecard = { runId: run.runId, scores: [] },
 ) {
+  if (scorecard.runId !== run.runId) {
+    throw new Error(
+      `The manual scorecard belongs to run ${scorecard.runId}, not to run ${run.runId}. Scores apply only to the answers they were given for.`,
+    );
+  }
+
+  const isScored = scorecard.scores.length > 0;
+
   const scoreMap = new Map(
     scorecard.scores.map((entry) => [entry.caseId, entry]),
   );
@@ -56,7 +65,10 @@ export function generateAnswerEvaluationReport(
   for (const result of run.results) {
     // Failed and truncated generations are reported separately.
     // They are not included in answer-quality scoring.
-    if (result.status !== "completed" && result.status !== "no-context") {
+    if (
+      !isScored ||
+      (result.status !== "completed" && result.status !== "refused")
+    ) {
       continue;
     }
 
@@ -150,7 +162,7 @@ export function generateAnswerEvaluationReport(
   ).length;
 
   const correctAbstentions = unanswerableCases.filter(
-    (result) => result.status === "no-context",
+    (result) => result.status === "refused",
   ).length;
 
   const expectedOutcomeCases = answerableCompleted + correctAbstentions;
@@ -160,9 +172,8 @@ export function generateAnswerEvaluationReport(
       ? round((expectedOutcomeCases / run.results.length) * 100)
       : null;
 
-  const generatedResults = run.results.filter(
-    (result) => result.status === "completed" || result.status === "truncated",
-  );
+  // A refusal written by a model used tokens and time too.
+  const generatedResults = run.results.filter((result) => result.model != null);
 
   const totalPromptTokens = generatedResults.reduce(
     (total, result) => total + (result.usage?.promptTokens ?? 0),
@@ -197,8 +208,11 @@ export function generateAnswerEvaluationReport(
       total: run.results.length,
       completed: run.results.filter((result) => result.status === "completed")
         .length,
-      noContext: run.results.filter((result) => result.status === "no-context")
+      refused: run.results.filter((result) => result.status === "refused")
         .length,
+      contextOverflow: run.results.filter(
+        (result) => result.status === "context-overflow",
+      ).length,
       truncated: run.results.filter((result) => result.status === "truncated")
         .length,
       failed: run.results.filter((result) => result.status === "failed").length,

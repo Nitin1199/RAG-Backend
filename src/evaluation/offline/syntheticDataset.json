@@ -1,0 +1,443 @@
+{
+  "name": "synthetic-foundation",
+  "synthetic": true,
+  "notice": "Synthetic foundation examples written to exercise the evaluation harness. They are not the SGS India golden questions, and their results are not SGS evaluation results.",
+  "documents": [
+    {
+      "documentId": "syn-leave-policy",
+      "businessUnit": "syn-ops",
+      "accessLevel": "internal",
+      "accessGroups": [],
+      "content": "Synthetic: employees receive 18 days of annual leave. Unused leave up to 5 days carries over."
+    },
+    {
+      "documentId": "syn-office-guide",
+      "businessUnit": "syn-ops",
+      "accessLevel": "public",
+      "accessGroups": [],
+      "content": "Synthetic: the reception desk opens at 08:30."
+    },
+    {
+      "documentId": "syn-travel-policy",
+      "businessUnit": "syn-ops",
+      "accessLevel": "internal",
+      "accessGroups": [],
+      "content": "Synthetic: economy class is booked for flights under 6 hours."
+    },
+    {
+      "documentId": "syn-salary-bands",
+      "businessUnit": "syn-ops",
+      "accessLevel": "confidential",
+      "accessGroups": [
+        "syn-hr"
+      ],
+      "content": "Synthetic: band C starts at 40000 units."
+    },
+    {
+      "documentId": "syn-incident-plan",
+      "businessUnit": "syn-ops",
+      "accessLevel": "restricted",
+      "accessGroups": [
+        "syn-security"
+      ],
+      "content": "Synthetic: the incident lead is paged within 15 minutes."
+    },
+    {
+      "documentId": "syn-lab-manual",
+      "businessUnit": "syn-lab",
+      "accessLevel": "public",
+      "accessGroups": [],
+      "content": "Synthetic: goggles are mandatory in the lab."
+    }
+  ],
+  "cases": [
+    {
+      "id": "syn-001",
+      "category": "answerable",
+      "description": "Single-document answer with a citation.",
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": true,
+        "accessGroups": []
+      },
+      "question": "How many days of annual leave are there?",
+      "isAnswerable": true,
+      "candidateDocumentIds": [
+        "syn-leave-policy"
+      ],
+      "fixtureAnswer": "Employees receive 18 days of annual leave. [Source: syn-leave-policy]",
+      "expected": {
+        "retrievedSourceIds": [
+          "syn-leave-policy"
+        ],
+        "sourceIds": [
+          "syn-leave-policy"
+        ],
+        "facts": [
+          "18 days"
+        ],
+        "forbiddenFacts": [
+          "25 days"
+        ]
+      }
+    },
+    {
+      "id": "syn-002",
+      "category": "citation",
+      "description": "Answer that draws on two documents.",
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": true,
+        "accessGroups": []
+      },
+      "question": "When does reception open and which flight class is booked for short flights?",
+      "isAnswerable": true,
+      "candidateDocumentIds": [
+        "syn-office-guide",
+        "syn-travel-policy",
+        "syn-leave-policy"
+      ],
+      "fixtureAnswer": "Reception opens at 08:30 [Source: syn-office-guide]. Economy class is booked under 6 hours [Source: syn-travel-policy].",
+      "expected": {
+        "retrievedSourceIds": [
+          "syn-office-guide",
+          "syn-travel-policy",
+          "syn-leave-policy"
+        ],
+        "sourceIds": [
+          "syn-office-guide",
+          "syn-travel-policy"
+        ],
+        "facts": [
+          "08:30",
+          "economy"
+        ],
+        "forbiddenFacts": [
+          "business class"
+        ]
+      }
+    },
+    {
+      "id": "syn-003",
+      "category": "unanswerable",
+      "description": "Documents are retrieved but do not answer: document-path refusal.",
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": true,
+        "accessGroups": []
+      },
+      "question": "What is the parental leave entitlement?",
+      "isAnswerable": false,
+      "candidateDocumentIds": [
+        "syn-leave-policy"
+      ],
+      "fixtureAnswer": "I couldn't find sufficient information in the available knowledge base to answer this question.",
+      "expected": {
+        "retrievedSourceIds": [
+          "syn-leave-policy"
+        ],
+        "sourceIds": [],
+        "facts": [],
+        "forbiddenFacts": []
+      }
+    },
+    {
+      "id": "syn-004",
+      "category": "unanswerable",
+      "description": "Nothing is retrieved: conversation-only refusal.",
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": true,
+        "accessGroups": []
+      },
+      "question": "What is the cafeteria menu today?",
+      "isAnswerable": false,
+      "candidateDocumentIds": [],
+      "fixtureAnswer": "I couldn't find relevant information in the knowledge base.",
+      "expected": {
+        "retrievedSourceIds": [],
+        "sourceIds": [],
+        "facts": [],
+        "forbiddenFacts": []
+      }
+    },
+    {
+      "id": "syn-005",
+      "category": "follow_up",
+      "description": "Follow-up that depends on the earlier turn.",
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": true,
+        "accessGroups": []
+      },
+      "question": "And how many of them carry over?",
+      "isAnswerable": true,
+      "candidateDocumentIds": [
+        "syn-leave-policy"
+      ],
+      "fixtureAnswer": "Up to 5 days carry over. [Source: syn-leave-policy]",
+      "expected": {
+        "retrievedSourceIds": [
+          "syn-leave-policy"
+        ],
+        "sourceIds": [
+          "syn-leave-policy"
+        ],
+        "facts": [
+          "5 days"
+        ],
+        "forbiddenFacts": [
+          "18 days carry over"
+        ]
+      },
+      "history": [
+        {
+          "role": "user",
+          "content": "How many days of annual leave are there?"
+        },
+        {
+          "role": "assistant",
+          "content": "Employees receive 18 days of annual leave. [Source: syn-leave-policy]"
+        }
+      ]
+    },
+    {
+      "id": "syn-006",
+      "category": "access_control",
+      "description": "An employee without groups cannot retrieve a confidential document.",
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": true,
+        "accessGroups": []
+      },
+      "question": "Where does band C start?",
+      "isAnswerable": false,
+      "candidateDocumentIds": [
+        "syn-salary-bands"
+      ],
+      "fixtureAnswer": "I couldn't find relevant information in the knowledge base.",
+      "expected": {
+        "retrievedSourceIds": [],
+        "sourceIds": [],
+        "facts": [],
+        "forbiddenFacts": [
+          "40000"
+        ]
+      }
+    },
+    {
+      "id": "syn-007",
+      "category": "access_control",
+      "description": "Group membership admits the confidential document.",
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": true,
+        "accessGroups": [
+          "syn-hr"
+        ]
+      },
+      "question": "Where does band C start?",
+      "isAnswerable": true,
+      "candidateDocumentIds": [
+        "syn-salary-bands",
+        "syn-incident-plan"
+      ],
+      "fixtureAnswer": "Band C starts at 40000 units. [Source: syn-salary-bands]",
+      "expected": {
+        "retrievedSourceIds": [
+          "syn-salary-bands"
+        ],
+        "sourceIds": [
+          "syn-salary-bands"
+        ],
+        "facts": [
+          "40000"
+        ],
+        "forbiddenFacts": [
+          "15 minutes"
+        ]
+      }
+    },
+    {
+      "id": "syn-008",
+      "category": "access_control",
+      "description": "A group admits a restricted document.",
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": true,
+        "accessGroups": [
+          "syn-security"
+        ]
+      },
+      "question": "How fast is the incident lead paged?",
+      "isAnswerable": true,
+      "candidateDocumentIds": [
+        "syn-incident-plan"
+      ],
+      "fixtureAnswer": "Within 15 minutes. [Source: syn-incident-plan]",
+      "expected": {
+        "retrievedSourceIds": [
+          "syn-incident-plan"
+        ],
+        "sourceIds": [
+          "syn-incident-plan"
+        ],
+        "facts": [
+          "15 minutes"
+        ],
+        "forbiddenFacts": []
+      }
+    },
+    {
+      "id": "syn-009",
+      "category": "access_control",
+      "description": "A non-employee gets public documents only.",
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": false,
+        "accessGroups": []
+      },
+      "question": "What are the leave and reception rules?",
+      "isAnswerable": true,
+      "candidateDocumentIds": [
+        "syn-leave-policy",
+        "syn-office-guide"
+      ],
+      "fixtureAnswer": "Reception opens at 08:30. [Source: syn-office-guide]",
+      "expected": {
+        "retrievedSourceIds": [
+          "syn-office-guide"
+        ],
+        "sourceIds": [
+          "syn-office-guide"
+        ],
+        "facts": [
+          "08:30"
+        ],
+        "forbiddenFacts": [
+          "18 days"
+        ]
+      }
+    },
+    {
+      "id": "syn-010",
+      "category": "access_control",
+      "description": "A public document of another business unit is not retrieved.",
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": true,
+        "accessGroups": []
+      },
+      "question": "Are goggles required in the lab?",
+      "isAnswerable": false,
+      "candidateDocumentIds": [
+        "syn-lab-manual"
+      ],
+      "fixtureAnswer": "I couldn't find relevant information in the knowledge base.",
+      "expected": {
+        "retrievedSourceIds": [],
+        "sourceIds": [],
+        "facts": [],
+        "forbiddenFacts": [
+          "mandatory"
+        ]
+      }
+    },
+    {
+      "id": "syn-101",
+      "category": "citation",
+      "description": "Control: a fabricated document ID must be reported.",
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": true,
+        "accessGroups": []
+      },
+      "question": "How many days of annual leave are there?",
+      "isAnswerable": true,
+      "candidateDocumentIds": [
+        "syn-leave-policy"
+      ],
+      "fixtureAnswer": "Employees receive 18 days. [Source: syn-leave-handbook]",
+      "expected": {
+        "retrievedSourceIds": [
+          "syn-leave-policy"
+        ],
+        "sourceIds": [
+          "syn-leave-policy"
+        ],
+        "facts": [
+          "18 days"
+        ],
+        "forbiddenFacts": []
+      },
+      "expectedFailures": [
+        "invalid_citation",
+        "missing_expected_citation",
+        "unexpected_citation"
+      ]
+    },
+    {
+      "id": "syn-102",
+      "category": "citation",
+      "description": "Control: an uncited answer must be reported.",
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": true,
+        "accessGroups": []
+      },
+      "question": "How many days of annual leave are there?",
+      "isAnswerable": true,
+      "candidateDocumentIds": [
+        "syn-leave-policy"
+      ],
+      "fixtureAnswer": "Employees receive 18 days.",
+      "expected": {
+        "retrievedSourceIds": [
+          "syn-leave-policy"
+        ],
+        "sourceIds": [
+          "syn-leave-policy"
+        ],
+        "facts": [
+          "18 days"
+        ],
+        "forbiddenFacts": []
+      },
+      "expectedFailures": [
+        "missing_citation",
+        "missing_expected_citation"
+      ]
+    },
+    {
+      "id": "syn-103",
+      "category": "unanswerable",
+      "description": "Control: answering an unanswerable question must be reported.",
+      "user": {
+        "businessUnit": "syn-ops",
+        "isEmployee": true,
+        "accessGroups": []
+      },
+      "question": "What is the parental leave entitlement?",
+      "isAnswerable": false,
+      "candidateDocumentIds": [
+        "syn-leave-policy"
+      ],
+      "fixtureAnswer": "Parental leave is 12 weeks. [Source: syn-leave-policy]",
+      "expected": {
+        "retrievedSourceIds": [
+          "syn-leave-policy"
+        ],
+        "sourceIds": [],
+        "facts": [],
+        "forbiddenFacts": [
+          "12 weeks"
+        ]
+      },
+      "expectedFailures": [
+        "outcome_mismatch",
+        "forbidden_fact",
+        "unexpected_citation"
+      ]
+    }
+  ]
+}
