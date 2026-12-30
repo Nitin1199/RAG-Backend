@@ -10,7 +10,7 @@ import type {
 const MAX_HISTORY_MESSAGES = 10;
 
 export type MessageFields = Partial<
-  Pick<ConversationMessage, "id" | "requestHash" | "truncated">
+  Pick<ConversationMessage, "id" | "requestHash" | "truncated" | "provenance">
 >;
 
 // A point read within the conversation's partition.
@@ -92,13 +92,13 @@ export async function findRecentByConversation(
   return resources.reverse();
 }
 
-// What every answer in the conversation cites, however old the answer is.
+// What every answer in the conversation depends on, however old the answer is.
 export async function findAnswerSources(
   conversationId: string,
 ): Promise<ConversationMessage[]> {
   const query = {
     query: `
-      SELECT c.id, c.role, c.sources, c.createdAt
+      SELECT c.id, c.role, c.sources, c.provenance, c.createdAt
       FROM c
       WHERE c.conversationId = @conversationId AND c.role = 'assistant'
     `,

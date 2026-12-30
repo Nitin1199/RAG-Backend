@@ -6,8 +6,7 @@ import {
 } from "./llmService";
 import {
   filterReadableHistory,
-  findRestrictedSince,
-  isReadable,
+  findReadableAnswers,
 } from "./answerAccessService";
 import { piiService, PiiServiceError, type PiiCategory } from "./piiService";
 import { redactPii } from "./piiRedaction";
@@ -40,7 +39,10 @@ import { AppError } from "../utils/AppError";
 import { RAG_SYSTEM_PROMPT } from "../prompts/ragPrompt";
 
 import type { UserContext } from "../interfaces/userContext";
-import type { ConversationMessage } from "../interfaces/message";
+import type {
+  ConversationMessage,
+  MessageProvenance,
+} from "../interfaces/message";
 
 // --------------------------------------------------
 // PII detection and redaction
@@ -163,16 +165,16 @@ export async function askQuestion(
     }
   };
 
-  // A stored answer can rest on its own sources and on those of earlier answers,
-  // so it is returned only while the user may still read every one of them.
+  // A stored answer can rest on documents it does not cite, so it is returned
+  // only while the user may still read everything it depends on.
   const assertMayRead = async (stored: ConversationMessage) => {
-    const since = await findRestrictedSince(
+    const readable = await findReadableAnswers(
       stored.conversationId,
       userContext,
       [stored],
     );
 
-    if (!isReadable(stored, since)) {
+    if (!readable.has(stored.id)) {
       throw new AppError(
         "You no longer have access to the documents behind this answer.",
         403,
@@ -273,11 +275,12 @@ export async function askQuestion(
   const selectedHistory = selectConversationHistory(earlierHistory);
 
   // Before any model sees it: query rewriting, and both ways of answering.
-  const readableHistory = await filterReadableHistory(
-    selectedHistory,
-    activeConversationId,
-    userContext,
-  );
+  const { history: readableHistory, documentIds: historyDocumentIds } =
+    await filterReadableHistory(
+      selectedHistory,
+      activeConversationId,
+      userContext,
+    );
 
   // Stored messages can predate redact mode. Done before the question is saved,
   // so that a failure leaves no unanswered message behind.
@@ -317,10 +320,17 @@ export async function askQuestion(
     userMessageId: userMessage.id,
   };
 
+  // An answer depends on what it cites and on what its history rests on.
+  const provenanceFor = (
+    type: MessageProvenance["type"],
+    documentIds: string[],
+  ): MessageProvenance => ({ type, documentIds: [...new Set(documentIds)] });
+
   // Returns the answer that is stored, which is a concurrent request's if that
   // one finished first.
   const saveAnswer = async (
     answer: string,
+    provenance: MessageProvenance,
     sources?: ConversationMessage["sources"],
     truncated = false,
   ) => {
@@ -330,15 +340,18 @@ export async function askQuestion(
       "assistant",
       answer,
       sources,
-      submission && { id: submission.assistantMessageId, truncated },
+      {
+        ...(submission && { id: submission.assistantMessageId, truncated }),
+        provenance,
+      },
     );
 
     // A concurrent request's answer may rest on documents that this request
     // was not given.
-    const given = new Set(sources?.map((source) => source.documentId));
+    const given = new Set(provenance.documentIds);
     const isOwn =
       stored.content === answer &&
-      (stored.sources ?? []).every((source) => given.has(source.documentId));
+      stored.provenance?.documentIds.every((id) => given.has(id));
 
     if (submission && !isOwn) await assertMayRead(stored);
 
@@ -379,7 +392,7 @@ export async function askQuestion(
     );
 
     // 6. With no relevant documents, answer from the conversation alone. No
-    // sources are stored; later access checks use those of earlier answers.
+    // sources are stored, but the history's documents are still depended on.
     if (searchResults.length === 0) {
       const response = await generateConversationResponse(
         question,
@@ -392,6 +405,7 @@ export async function askQuestion(
         ...storedQuestion,
         ...(await saveAnswer(
           response.answer,
+          provenanceFor("conversation_only", historyDocumentIds),
           undefined,
           response.truncated ?? false,
         )),
@@ -459,7 +473,8 @@ export async function askQuestion(
       return {
         conversationId: activeConversationId,
         ...storedQuestion,
-        ...(await saveAnswer(answer)),
+        // A fixed text: it repeats nothing from the history or documents.
+        ...(await saveAnswer(answer, provenanceFor("conversation_only", []))),
         usage: undefined,
         model: undefined,
         durationMs: undefined,
@@ -510,6 +525,10 @@ export async function askQuestion(
     // 15. Store the generated assistant response with its sources.
     const saved = await saveAnswer(
       llmResponse.answer,
+      provenanceFor("document_backed", [
+        ...sources.map((source) => source.documentId),
+        ...historyDocumentIds,
+      ]),
       sources,
       llmResponse.truncated ?? false,
     );

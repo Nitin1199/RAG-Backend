@@ -49,8 +49,15 @@ const source = (documentId: string) => ({
   content: `content of ${documentId}`,
 });
 
-// One stored turn: a question and its answer, citing the given documents.
+// One stored turn: a question and its answer, citing the given documents. The
+// answer depends on those and on everything earlier answers depend on.
 function turn(question: string, reply: string, ...documentIds: string[]) {
+  const dependencies = [
+    ...new Set([
+      ...messages.flatMap((m) => m.provenance?.documentIds ?? []),
+      ...documentIds,
+    ]),
+  ];
   for (const [role, content] of [
     ["user", question],
     ["assistant", reply],
@@ -63,6 +70,12 @@ function turn(question: string, reply: string, ...documentIds: string[]) {
       content,
       ...(role === "assistant" &&
         documentIds.length > 0 && { sources: documentIds.map(source) }),
+      ...(role === "assistant" && {
+        provenance: {
+          type: documentIds.length > 0 ? "document_backed" : "conversation_only",
+          documentIds: dependencies,
+        },
+      }),
       createdAt: at(),
     });
   }
@@ -400,6 +413,122 @@ describe("history access", () => {
     });
     assert.equal(completions.length, 0);
   });
+});
+
+describe("stored provenance", () => {
+  const stored = () => messages.at(-1).provenance;
+
+  it("records the documents of a document-backed answer", async () => {
+    retrieved = ["handbook"];
+
+    const response = await ask("Policy?");
+
+    assert.deepEqual(stored(), {
+      type: "document_backed",
+      documentIds: ["handbook"],
+    });
+    assert.equal("provenance" in response, false);
+    assert.equal("provenance" in messages.at(-2), false);
+    assert.deepEqual(response.sources, [
+      { ...source("handbook"), score: undefined, rerankScore: 3 },
+    ]);
+  });
+
+  it("records a conversation-only answer that depends on nothing", async () => {
+    await ask("Hello");
+
+    assert.deepEqual(stored(), { type: "conversation_only", documentIds: [] });
+  });
+
+  it("keeps the lineage of a mixed answer over later turns", async () => {
+    turn("Launch code?", "RESTRICTED-ANSWER", "secret");
+    retrieved = ["handbook"];
+    await ask("And the leave policy?");
+
+    assert.equal(stored().type, "document_backed");
+    assert.deepEqual(stored().documentIds.sort(), ["handbook", "secret"]);
+
+    retrieved = [];
+    // Enough turns to push the cited answer out of the history window.
+    for (let i = 0; i < 8; i++) await ask(`Again ${i}?`);
+
+    assert.equal(stored().type, "conversation_only");
+    assert.deepEqual(stored().documentIds.sort(), ["handbook", "secret"]);
+  });
+
+  it("does not inherit from an answer that was withheld", async () => {
+    turn("Launch code?", "RESTRICTED-ANSWER", "secret");
+    user.accessGroups = [];
+    retrieved = ["handbook"];
+    await ask("Policy?");
+    retrieved = [];
+    await ask("Repeat that");
+
+    assert.deepEqual(stored().documentIds, ["handbook"]);
+
+    completions = [];
+    await ask("Once more");
+
+    assert.match(prompt(), /model answer/);
+    assert.doesNotMatch(everythingSent(), /RESTRICTED-ANSWER/);
+  });
+
+  it("keeps legacy answers without sources away from the model", async () => {
+    turn("Old?", "LEGACY-ANSWER");
+    delete messages.at(-1).provenance;
+
+    await ask("Summarise");
+
+    assert.doesNotMatch(everythingSent(), /LEGACY-ANSWER/);
+    assert.match(prompt(), /USER: Old\?/);
+    assert.deepEqual(stored().documentIds, []);
+  });
+
+  it("inherits everything a cited legacy answer depends on", async () => {
+    turn("Launch code?", "RESTRICTED-ANSWER", "secret");
+    turn("Leave?", "PUBLIC-ANSWER", "handbook");
+    for (const message of messages) delete message.provenance;
+
+    await ask("Summarise");
+
+    assert.deepEqual(stored().documentIds.sort(), ["handbook", "secret"]);
+  });
+
+  it("survives a replay, which still follows current access", async () => {
+    turn("Launch code?", "RESTRICTED-ANSWER", "secret");
+    const key = randomUUID();
+    const first = await ask("Repeat it", key);
+    const saved = structuredClone(messages.at(-1));
+
+    const replay = await ask("Repeat it", key);
+
+    assert.equal(replay.answer, first.answer);
+    assert.equal("provenance" in replay, false);
+    assert.equal(completions.length, 2);
+    assert.deepEqual(messages.at(-1), saved);
+    assert.deepEqual(saved.provenance.documentIds, ["secret"]);
+
+    user.accessGroups = [];
+    await assert.rejects(ask("Repeat it", key), {
+      code: "ANSWER_ACCESS_REVOKED",
+    });
+    user.accessGroups = ["g1"];
+    assert.equal((await ask("Repeat it", key)).answer, first.answer);
+  });
+
+  for (const mode of ["off", "detect", "redact"] as const) {
+    it(`is recorded in ${mode} mode`, async () => {
+      turn("Launch code?", "RESTRICTED-ANSWER", "secret");
+      if (mode !== "off") piiMode(mode);
+
+      await ask("Repeat it");
+
+      assert.deepEqual(stored(), {
+        type: "conversation_only",
+        documentIds: ["secret"],
+      });
+    });
+  }
 });
 
 describe("conversation-only idempotency", () => {

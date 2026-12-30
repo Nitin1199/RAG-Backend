@@ -87,8 +87,12 @@ export async function getConversation(
   return {
     ...conversation,
     messages: visible.map(
-      ({ requestHash: _requestHash, truncated: _truncated, ...message }) =>
-        message,
+      ({
+        requestHash: _requestHash,
+        truncated: _truncated,
+        provenance: _provenance,
+        ...message
+      }) => message,
     ),
   };
 }

@@ -43,6 +43,9 @@ const message = (role: string, content: string, index: number) => ({
   userId: "user-1",
   role,
   content,
+  ...(role === "assistant" && {
+    provenance: { type: "conversation_only", documentIds: [] },
+  }),
   createdAt: `2026-01-01T00:00:0${index}Z`,
 });
 

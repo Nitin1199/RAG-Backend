@@ -61,7 +61,11 @@ function message(role: string, content: string, extra: object = {}) {
   });
 }
 
-// One stored turn: a question and its answer, citing the given documents.
+const provenance = (type: string, ...documentIds: string[]) => ({
+  provenance: { type, documentIds },
+});
+
+// One turn stored before provenance existed, citing the given documents.
 function turn(question: string, reply: string, ...documentIds: string[]) {
   message("user", question);
   message(
@@ -70,6 +74,16 @@ function turn(question: string, reply: string, ...documentIds: string[]) {
     documentIds.length > 0 ? { sources: documentIds.map(source) } : {},
   );
 }
+
+// A turn answered without retrieval, depending on the given documents.
+function followUp(question: string, reply: string, ...documentIds: string[]) {
+  message("user", question);
+  message("assistant", reply, provenance("conversation_only", ...documentIds));
+}
+
+// What the client receives: the stored messages without their provenance.
+const visible = () =>
+  messages.map(({ provenance: _provenance, ...kept }) => kept);
 
 // Applies the authorization filter the service built to the indexed document.
 function allows(filter: string) {
@@ -160,16 +174,120 @@ const answers = async () =>
     .filter(({ role }: any) => role === "assistant")
     .map(({ content }: any) => content);
 
+describe("legacy answers without provenance", () => {
+  it("withholds one that stored no sources, even with full access", async () => {
+    turn("Policy?", "LEGACY-ANSWER");
+
+    const { text, body } = await open();
+
+    assert.equal(body.data.messages[1].content, WITHHELD_ANSWER);
+    assert.doesNotMatch(text, /LEGACY-ANSWER/);
+    assert.equal(messages[1].content, "LEGACY-ANSWER");
+    assert.equal("provenance" in messages[1], false);
+  });
+
+  it("withholds cited legacy answers that follow an unknown one", async () => {
+    turn("Leave?", "PUBLIC-ANSWER", "handbook");
+    turn("Repeat", "UNKNOWN-ANSWER");
+    turn("Leave again?", "LATER-ANSWER", "handbook");
+
+    assert.deepEqual(await answers(), [
+      "PUBLIC-ANSWER", WITHHELD_ANSWER, WITHHELD_ANSWER,
+    ]);
+  });
+
+  it("makes a cited legacy answer depend on earlier provenance", async () => {
+    followUp("Repeat", "DERIVED-ANSWER", "secret");
+    turn("Leave?", "LEGACY-PUBLIC-ANSWER", "handbook");
+    user.accessGroups = [];
+
+    assert.deepEqual(await answers(), [WITHHELD_ANSWER, WITHHELD_ANSWER]);
+  });
+});
+
+describe("answers with provenance", () => {
+  // The fake container ignores SELECT, so the query text is checked directly.
+  it("asks Cosmos for the provenance", async () => {
+    followUp("Hello", "GREETING");
+
+    await open();
+
+    const queries = (messagesContainer.items.query as any).mock.calls
+      .map((call: any) => call.arguments[0].query)
+      .filter((text: string) => text.includes("role = 'assistant'"));
+    assert.equal(queries.length, 1);
+    assert.match(queries[0], /SELECT[^]*c\.provenance[^]*FROM c/);
+  });
+
+  it("are judged on their own dependencies, not on their position", async () => {
+    turn("Launch code?", "RESTRICTED-ANSWER", "secret");
+    message("user", "Leave?");
+    message("assistant", "OWN-ANSWER", {
+      sources: [source("handbook")],
+      ...provenance("document_backed", "handbook"),
+    });
+    followUp("Hello", "GREETING");
+    turn("Old?", "OLD-UNKNOWN-ANSWER");
+    followUp("And?", "LATER-ANSWER", "handbook");
+    user.accessGroups = [];
+
+    assert.deepEqual(await answers(), [
+      WITHHELD_ANSWER, "OWN-ANSWER", "GREETING", WITHHELD_ANSWER, "LATER-ANSWER",
+    ]);
+  });
+
+  it("restores dependent answers when access returns", async () => {
+    followUp("Repeat", "DERIVED-ANSWER", "secret");
+    user.accessGroups = [];
+    assert.deepEqual(await answers(), [WITHHELD_ANSWER]);
+    user.accessGroups = ["g1"];
+
+    assert.deepEqual(await answers(), ["DERIVED-ANSWER"]);
+  });
+
+  it("checks cited documents even if provenance omits them", async () => {
+    message("user", "Question");
+    message("assistant", "MIXED-ANSWER", {
+      sources: [source("secret")],
+      ...provenance("document_backed", "handbook"),
+    });
+    user.accessGroups = [];
+
+    assert.deepEqual(await answers(), [WITHHELD_ANSWER]);
+  });
+
+  const invalid: [string, unknown][] = [
+    ["the unknown type", { type: "unknown", documentIds: [] }],
+    ["an unrecognised type", { type: "guessed", documentIds: [] }],
+    ["no document list", { type: "conversation_only" }],
+    ["an empty document ID", { type: "conversation_only", documentIds: [""] }],
+    ["a numeric document ID", { type: "conversation_only", documentIds: [7] }],
+    ["no documents though document backed", { type: "document_backed", documentIds: [] }],
+    ["a null value", null],
+  ];
+
+  for (const [name, value] of invalid) {
+    it(`withholds an answer whose provenance has ${name}`, async () => {
+      message("user", "Question");
+      message("assistant", "UNVERIFIED-ANSWER", { provenance: value });
+
+      assert.deepEqual(await answers(), [WITHHELD_ANSWER]);
+    });
+  }
+});
+
 describe("conversation retrieval access", () => {
   it("returns answers and citations unchanged while access is valid", async () => {
     turn("Leave?", "PUBLIC-ANSWER", "handbook");
     turn("Launch code?", "RESTRICTED-ANSWER", "secret");
+    followUp("Repeat that", "DERIVED-ANSWER", "secret", "handbook");
 
-    const { status, body } = await open();
+    const { status, body, text } = await open();
 
     assert.equal(status, 200);
     assert.equal(body.data.title, "Leave?");
-    assert.deepEqual(body.data.messages, messages);
+    assert.deepEqual(body.data.messages, visible());
+    assert.doesNotMatch(text, /provenance|conversation_only|documentIds/);
   });
 
   const revocations: [string, () => void][] = [
@@ -195,14 +313,14 @@ describe("conversation retrieval access", () => {
 
   it("withholds a conversation-only answer derived from a restricted one", async () => {
     turn("Launch code?", "RESTRICTED-ANSWER", "secret");
-    turn("Repeat that", "DERIVED-ANSWER");
+    followUp("Repeat that", "DERIVED-ANSWER", "secret");
     user.accessGroups = [];
 
     assert.deepEqual(await answers(), [WITHHELD_ANSWER, WITHHELD_ANSWER]);
   });
 
   it("keeps order, user messages and earlier answers with mixed access", async () => {
-    turn("Hello", "GREETING");
+    followUp("Hello", "GREETING");
     turn("Leave?", "PUBLIC-ANSWER", "handbook");
     turn("Launch code?", "RESTRICTED-ANSWER", "secret");
     message("user", "Unanswered");
@@ -263,12 +381,12 @@ describe("conversation retrieval access", () => {
     });
   }
 
-  it("shows a conversation stored without any source metadata", async () => {
-    turn("My name is Sam", "Hello Sam");
-    turn("Again?", "Sam");
+  it("shows answers that depend on no document without any lookup", async () => {
+    followUp("My name is Sam", "Hello Sam");
+    followUp("Again?", "Sam");
     user.accessGroups = [];
 
-    assert.deepEqual((await open()).body.data.messages, messages);
+    assert.deepEqual((await open()).body.data.messages, visible());
     assert.equal(searches, 0);
   });
 
